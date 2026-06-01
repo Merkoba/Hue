@@ -36,27 +36,39 @@ App.setup_footer = () => {
     })
 
     let lock = DOM.el(`#footer_${type}_lock`)
-    lock.title = `${mstring} won't change if locked`
 
-    DOM.ev(lock, `click`, () => {
-      App.set_media_locked({type, what: !App[`${type}_locked`]})
-    })
+    if (lock) {
+      lock.title = `${mstring} won't change if locked`
+    }
 
     let list = DOM.el(`#footer_${type}_list`)
-    list.title = `List of recent ${mstring} changes\nShift+Click to load next\nMiddle Click to load previous`
 
-    DOM.ev(list, `click`, (e) => {
-      if (e.shiftKey || e.ctrlKey) {
-        App.load_next_media(type)
-        return
+    if (list) {
+      list.title = `List of recent ${mstring} changes\nShift+Click to load next\nMiddle Click to load previous`
+    }
+
+    // Add event delegation for lock and list buttons in case they are dynamically created inside modal titlebars
+    DOM.ev(document.body, `click`, (e) => {
+      let l_lock = e.target.closest(`#footer_${type}_lock`) || e.target.closest(`#menu_${type}_lock`)
+      if (l_lock) {
+        App.set_media_locked({type, what: !App[`${type}_locked`]})
       }
 
-      App[`msg_${type}_picker`].close()
-      App[`show_${type}_list`]()
+      let l_list = e.target.closest(`#footer_${type}_list`) || e.target.closest(`#menu_${type}_list`)
+      if (l_list) {
+        if (e.shiftKey || e.ctrlKey) {
+          App.load_next_media(type)
+          return
+        }
+        App[`msg_${type}_picker`].close()
+        if (App[`show_${type}_list`]) App[`show_${type}_list`]()
+      }
     })
 
-    DOM.ev(list, `auxclick`, (e) => {
-      if (e.button === 1) {
+    DOM.ev(document.body, `auxclick`, (e) => {
+      let l_list = e.target.closest(`#footer_${type}_list`) || e.target.closest(`#menu_${type}_list`)
+
+      if (l_list && e.button === 1) {
         App.load_prev_media(type)
       }
     })

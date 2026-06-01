@@ -544,14 +544,22 @@ App.set_media_locked = (args) => {
 
 // Toggles media locks for any type
 App.change_media_lock_text = (type) => {
-  if (App[`${type}_locked`]) {
-    DOM.el(`#footer_${type}_lock`).textContent = `Unlock`
-    DOM.el(`#footer_${type}_lock`).textContent = `Unlock`
-    DOM.el(`#footer_${type}_lock`).classList.add(`underlined`)
-  }
-  else {
-    DOM.el(`#footer_${type}_lock`).textContent = `Lock`
-    DOM.el(`#footer_${type}_lock`).classList.remove(`underlined`)
+  let locks = [
+    DOM.el(`#footer_${type}_lock`),
+    DOM.el(`#menu_${type}_lock`)
+  ]
+
+  for (let lock of locks) {
+    if (!lock) continue
+
+    if (App[`${type}_locked`]) {
+      lock.textContent = `Unlock`
+      lock.classList.add(`underlined`)
+    }
+    else {
+      lock.textContent = `Lock`
+      lock.classList.remove(`underlined`)
+    }
   }
 }
 

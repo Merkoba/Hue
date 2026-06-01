@@ -36,10 +36,11 @@ html {
 
 #main_container {
 	transition: opacity 1.6s linear;
-	width: 100vw;
-	height: 100vh;
+	width: 100%;
+	height: 100%;
 	position: fixed;
 	top: 0;
+	left: 0;
 }
 
 .loading {
@@ -2019,4 +2020,37 @@ textarea.settings_item_control {
 
 .message_board_buttons {
 	user-select: none;
+}
+@media (max-width: 800px) {
+	:root {
+		--panel_height: 1.8rem !important;
+		--panel_font_size: 0.9rem !important;
+	}
+	#footer_image_lock,
+	#footer_image_list,
+	#footer_tv_lock,
+	#footer_tv_list,
+	#footer_image_icon div,
+	#footer_tv_icon div {
+		display: none !important;
+	}
+	.rows_container {
+		flex-direction: column !important;
+	}
+	#media {
+		width: 100% !important;
+		height: 35vh !important;
+		flex-grow: 0 !important;
+		flex-shrink: 0 !important;
+	}
+	#chat_main {
+		width: 100% !important;
+		height: auto !important;
+		min-height: 0 !important;
+		flex-grow: 1 !important;
+		flex-shrink: 1 !important;
+	}
+	.header_side {
+		max-width: none !important;
+	}
 }

@@ -741,6 +741,8 @@ App.start_msg = () => {
 
   App.msg_image_picker.set_title(App.template_titlebar({
     items: [
+      {id: `menu_image_lock`, text: `Lock`},
+      {id: `menu_image_list`, text: `List`},
       {id: `image_picker_link`, text: `Link`},
       {id: `image_picker_upload`, text: `Upload`},
       {id: `image_picker_draw`, text: `Draw`},
@@ -751,6 +753,8 @@ App.start_msg = () => {
 
   App.msg_tv_picker.set_title(App.template_titlebar({
     items: [
+      {id: `menu_tv_lock`, text: `Lock`},
+      {id: `menu_tv_list`, text: `List`},
       {id: `tv_picker_link`, text: `Link`},
       {id: `tv_picker_upload`, text: `Upload`},
       {id: `tv_picker_capture`, text: `Capture`},
