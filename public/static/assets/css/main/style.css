@@ -2026,6 +2026,13 @@ textarea.settings_item_control {
 		--panel_height: 1.8rem !important;
 		--panel_font_size: 0.9rem !important;
 	}
+	#footer {
+		overflow-x: auto !important;
+		overflow-y: hidden !important;
+	}
+	#input {
+		min-width: 200px !important;
+	}
 	#footer_image_lock,
 	#footer_image_list,
 	#footer_tv_lock,
