@@ -12,7 +12,7 @@ App.setup_footer = () => {
     }
 
     DOM.ev(icon, `click`, (e) => {
-      if (e.shiftKey | e.ctrlKey) {
+      if (e.shiftKey || e.ctrlKey) {
         App[`show_upload_${type}`]()
       }
       else {

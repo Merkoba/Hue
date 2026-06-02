@@ -224,10 +224,6 @@ App.setup_media_pickers = () => {
     App.show_link_image()
   })
 
-  DOM.ev(DOM.el(`#image_picker_upload`), `click`, () => {
-    App.msg_image_picker.close()
-  })
-
   DOM.ev(DOM.el(`#image_picker_draw`), `click`, () => {
     App.msg_image_picker.close()
     App.open_draw_image(`image`)
@@ -248,17 +244,13 @@ App.setup_media_pickers = () => {
     App.show_link_tv()
   })
 
-  DOM.ev(DOM.el(`#tv_picker_upload`), `click`, () => {
-    App.msg_tv_picker.close()
-  })
-
   DOM.ev(DOM.el(`#tv_picker_capture`), `click`, () => {
     App.msg_tv_picker.close()
     App.screen_capture()
   })
 
   DOM.ev(DOM.el(`#image_picker_upload`), `click`, () => {
-    App.msg_tv_picker.close()
+    App.msg_image_picker.close()
     App.show_upload_image()
   })
 
