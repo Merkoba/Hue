@@ -6,33 +6,16 @@ App.on_input_change = () => {
 
 // Check the input height to expand the footer
 App.check_input_height = () => {
-  if (App.footer_expanded) {
-    return
+  let check = () => {
+    let input = DOM.el(`#input`)
+
+    if (input.clientHeight < input.scrollHeight) {
+      App.enable_footer_expand()
+    }
   }
 
-  let input = DOM.el(`#input`)
-  let old_height = input.style.height
-  input.style.height = `1px`
-  let content_height = input.scrollHeight
-  input.style.height = old_height
-  let style = window.getComputedStyle(input)
-  let lh = parseFloat(style.lineHeight)
-
-  if (isNaN(lh)) {
-    lh = parseFloat(style.fontSize) * 1.2
-  }
-
-  let pad_t = parseFloat(style.paddingTop) || 0
-  let pad_b = parseFloat(style.paddingBottom) || 0
-  let threshold = (lh * 1.5) + pad_t + pad_b
-
-  if (
-    content_height > threshold ||
-    input.clientWidth < input.scrollWidth ||
-    input.value.includes(`\n`)
-  ) {
-    App.enable_footer_expand()
-  }
+  check()
+  setTimeout(check, 50)
 }
 
 // Setups events for the main input
