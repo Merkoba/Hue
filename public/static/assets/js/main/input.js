@@ -11,15 +11,23 @@ App.check_input_height = () => {
   }
 
   let input = DOM.el(`#input`)
-  let client_h = input.clientHeight
-
   let old_height = input.style.height
   input.style.height = `1px`
   let content_height = input.scrollHeight
   input.style.height = old_height
+  let style = window.getComputedStyle(input)
+  let lh = parseFloat(style.lineHeight)
+
+  if (isNaN(lh)) {
+    lh = parseFloat(style.fontSize) * 1.2
+  }
+
+  let pad_t = parseFloat(style.paddingTop) || 0
+  let pad_b = parseFloat(style.paddingBottom) || 0
+  let threshold = (lh * 1.5) + pad_t + pad_b
 
   if (
-    content_height > client_h * 0.75 ||
+    content_height > threshold ||
     input.clientWidth < input.scrollWidth ||
     input.value.includes(`\n`)
   ) {
