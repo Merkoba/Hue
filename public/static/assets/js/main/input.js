@@ -6,10 +6,20 @@ App.on_input_change = () => {
 
 // Check the input height to expand the footer
 App.check_input_height = () => {
+  if (App.footer_expanded) {
+    return
+  }
+
   let input = DOM.el(`#input`)
+  let client_h = input.clientHeight
+
+  let old_height = input.style.height
+  input.style.height = `1px`
+  let content_height = input.scrollHeight
+  input.style.height = old_height
 
   if (
-    input.clientHeight < input.scrollHeight ||
+    content_height > client_h * 0.75 ||
     input.clientWidth < input.scrollWidth ||
     input.value.includes(`\n`)
   ) {
