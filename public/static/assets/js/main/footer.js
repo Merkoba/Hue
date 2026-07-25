@@ -50,11 +50,13 @@ App.setup_footer = () => {
     // Add event delegation for lock and list buttons in case they are dynamically created inside modal titlebars
     DOM.ev(document.body, `click`, (e) => {
       let l_lock = e.target.closest(`#footer_${type}_lock`) || e.target.closest(`#menu_${type}_lock`)
+
       if (l_lock) {
         App.set_media_locked({type, what: !App[`${type}_locked`]})
       }
 
       let l_list = e.target.closest(`#footer_${type}_list`) || e.target.closest(`#menu_${type}_list`)
+
       if (l_list) {
         if (e.shiftKey || e.ctrlKey) {
           App.load_next_media(type)

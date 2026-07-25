@@ -8,7 +8,11 @@ App.on_input_change = () => {
 App.check_input_height = () => {
   let input = DOM.el(`#input`)
 
-  if (input.clientHeight < input.scrollHeight) {
+  if (
+    input.clientHeight < input.scrollHeight ||
+    input.clientWidth < input.scrollWidth ||
+    input.value.includes(`\n`)
+  ) {
     App.enable_footer_expand()
   }
 }
