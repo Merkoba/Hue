@@ -24,6 +24,7 @@
           ];
 
           shellHook = ''
+            export GEM_PATH="$(${rubyEnv}/bin/ruby -e 'puts ENV["GEM_PATH"]')"
             echo "Hue development environment loaded."
             echo "Node: $(node --version)"
             echo "Ruby: $(ruby --version)"

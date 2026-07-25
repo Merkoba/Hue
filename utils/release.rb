@@ -4,7 +4,7 @@ require "git"
 # 1. Get or Create Tag
 repo = Git.open(".")
 
-current_commit = repo.log.first.sha
+current_commit = repo.log.execute.first.sha
 tag_name = nil
 
 repo.tags.each do |tag|
