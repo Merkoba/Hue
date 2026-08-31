@@ -1476,6 +1476,7 @@ App.goto_bottom = (force = false) => {
   let max = chat.scrollHeight - chat.clientHeight
 
   if (force || !App.chat_scrolled) {
+    App.scroll_debouncer.cancel()
     App.hide_top_scroller()
     App.hide_bottom_scroller()
     App.scroll_chat_to(max)
