@@ -107,12 +107,14 @@ App.make_chat_message = (args = {}) => {
 
   title = `${gets} | ${title}`
   fmessage = DOM.create(`div`, `message chat_message user_details`)
+  let fade_class = App.get_setting(`fade_messages`) ? `fade_message` : ``
 
   fmessage.innerHTML = App.template_chat_message({
     content_classes,
     profilepic: pi,
     title,
     date: d,
+    fade_class,
   })
 
   let content = DOM.el(`.chat_content`, fmessage)
@@ -295,6 +297,10 @@ App.make_announcement_message = (args = {}) => {
   }
 
   let fmessage = DOM.create(`div`, `message announcement message_unit unit_data_container`)
+
+  if (App.get_setting(`fade_messages`)) {
+    fmessage.classList.add(`fade_message`)
+  }
 
   fmessage.innerHTML = App.template_announcement_message({
     content_classes,

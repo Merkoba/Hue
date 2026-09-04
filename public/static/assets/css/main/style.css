@@ -209,8 +209,8 @@ html {
 	margin-right: 0.6em;
 }
 
-#chat_area .chat_content_container,
-#chat_area .announcement {
+#chat_area .chat_content_container.fade_message,
+#chat_area .announcement.fade_message {
 	animation-name: fadein;
 	animation-duration: 600ms;
 	animation-timing-function: linear;

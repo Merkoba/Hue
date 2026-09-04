@@ -383,6 +383,13 @@ App.build_user_settings = () => {
       },
       version: 1,
     },
+    fade_messages: {
+      title: `Fade Messages`,
+      type: `checkbox`,
+      description: `Fade in new chat messages`,
+      actions: () => {},
+      version: 1,
+    },
     auto_blur: {
       title: `Auto Blur`,
       type: `checkbox`,
