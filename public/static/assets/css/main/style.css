@@ -1603,6 +1603,10 @@ pre {
 	color: var(--text_color);
 }
 
+.media_info_loading {
+	padding-top: 0.6rem;
+}
+
 .media_info {
 	white-space: nowrap;
 	overflow: hidden;
