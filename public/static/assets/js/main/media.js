@@ -538,11 +538,13 @@ App.set_media_locked = (args) => {
 App.change_media_lock_text = (type) => {
   let locks = [
     DOM.el(`#footer_${type}_lock`),
-    DOM.el(`#menu_${type}_lock`)
+    DOM.el(`#menu_${type}_lock`),
   ]
 
   for (let lock of locks) {
-    if (!lock) continue
+    if (!lock) {
+      continue
+    }
 
     if (App[`${type}_locked`]) {
       lock.textContent = `Unlock`

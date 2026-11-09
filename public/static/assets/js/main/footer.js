@@ -62,15 +62,19 @@ App.setup_footer = () => {
           App.load_next_media(type)
           return
         }
+
         App[`msg_${type}_picker`].close()
-        if (App[`show_${type}_list`]) App[`show_${type}_list`]()
+
+        if (App[`show_${type}_list`]) {
+          App[`show_${type}_list`]()
+        }
       }
     })
 
     DOM.ev(document.body, `auxclick`, (e) => {
       let l_list = e.target.closest(`#footer_${type}_list`) || e.target.closest(`#menu_${type}_list`)
 
-      if (l_list && e.button === 1) {
+      if (l_list && (e.button === 1)) {
         App.load_prev_media(type)
       }
     })
