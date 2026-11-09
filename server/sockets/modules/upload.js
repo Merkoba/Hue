@@ -220,11 +220,47 @@ module.exports = (App) => {
     return full_file
   }
 
-  // Remove all metadata from a file
+  // Remove all metadata from a file while preserving orientation
   App.strip_metadata = async (path) => {
     try {
-      return await App.i.exiftool.write(path, {
+      let tags = await App.i.exiftool.read(path)
+      let write_tags = {
         all: null,
+      }
+
+      if (tags && tags.Orientation) {
+        let orientation = tags.Orientation
+
+        if (typeof orientation === `string`) {
+          let orientation_map = {
+            [`Horizontal (normal)`]: 1,
+            [`Mirror horizontal`]: 2,
+            [`Rotate 180`]: 3,
+            [`Mirror vertical`]: 4,
+            [`Mirror horizontal and rotate 270 CW`]: 5,
+            [`Rotate 90 CW`]: 6,
+            [`Mirror horizontal and rotate 90 CW`]: 7,
+            [`Rotate 270 CW`]: 8,
+          }
+
+          orientation = orientation_map[orientation] || parseInt(orientation, 10)
+        }
+
+        if ((typeof orientation === `number`) && (orientation >= 1) && (orientation <= 8)) {
+          write_tags[`Orientation#`] = orientation
+        }
+      }
+
+      if (tags && tags.Rotation) {
+        let rotation = parseInt(tags.Rotation, 10)
+
+        if (!isNaN(rotation) && (rotation !== 0)) {
+          write_tags.Rotation = rotation
+        }
+      }
+
+      return await App.i.exiftool.write(path, write_tags, {
+        writeArgs: [`-overwrite_original`],
       })
     }
     catch (err) {
