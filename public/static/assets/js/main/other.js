@@ -112,6 +112,27 @@ App.get_chat_icon = (name) => {
   return `<svg class='chat_icon'><use href='#icon_${name}'></use></svg>`
 }
 
+// Play a media element, play() returns a promise that rejects on autoplay
+// restrictions or bad sources, which would otherwise be unhandled
+App.safe_play = (media) => {
+  if (!media) {
+    return
+  }
+
+  try {
+    let p = media.play()
+
+    if (p && p.catch) {
+      p.catch((err) => {
+        App.loginfo(`Play failed: ${err.message}`)
+      })
+    }
+  }
+  catch (err) {
+    App.loginfo(`Play failed: ${err.message}`)
+  }
+}
+
 // Centralized function to return an icon
 App.get_icon = (name, cls = ``) => {
   return `<svg class='other_icon ${cls}'><use href='#icon_${name}'></use></svg>`

@@ -61,6 +61,18 @@ App.set_linksbar_item = (args) => {
   }
 }
 
+// Clear the links bar if its message was removed from the chat
+App.check_linksbar_item = () => {
+  if (!App.linksbar_item || !App.linksbar_item.id) {
+    return
+  }
+
+  if (!App.get_message_by_id(App.linksbar_item.id)) {
+    App.linksbar_item = undefined
+    App.update_linksbar()
+  }
+}
+
 App.update_linksbar = () => {
   let item = App.linksbar_item
   let image_el = DOM.el(`#linksbar_image`)

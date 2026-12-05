@@ -24,6 +24,9 @@ App.server_update_events = {
   user_joined: (data) => {
     App.user_join(data)
   },
+  edit_failed: (data) => {
+    App.checkmsg(`The message couldn't be edited, it might have been deleted`)
+  },
   upload_error: (data) => {
     App.show_upload_error(data)
   },
@@ -38,6 +41,7 @@ App.server_update_events = {
   },
   log_cleared: (data) => {
     App.announce_log_cleared(data)
+    App.check_linksbar_item()
   },
   user_role_changed: (data) => {
     App.announce_role_change(data)
@@ -171,15 +175,19 @@ App.server_update_events = {
   },
   message_deleted: (data) => {
     App.remove_message_from_chat(data)
+    App.check_linksbar_item()
   },
   deleted_messages_above: (data) => {
     App.remove_messages_above(data)
+    App.check_linksbar_item()
   },
   deleted_messages_below: (data) => {
     App.remove_messages_below(data)
+    App.check_linksbar_item()
   },
   deleted_messages_user: (data) => {
     App.remove_messages_from_user(data)
+    App.check_linksbar_item()
   },
   bio_changed: (data) => {
     App.bio_changed(data)

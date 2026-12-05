@@ -632,7 +632,7 @@ App.play_audioclip = (user_id = App.open_profile_user_id) => {
   })
 
   App.audioclip.src = App.get_audioclip(user_id)
-  App.audioclip.play()
+  App.safe_play(App.audioclip)
 }
 
 // Stops the profile audio

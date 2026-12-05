@@ -931,13 +931,6 @@ App.execute_command = (message, ans) => {
     return ans
   }
 
-  if (App.superuser_commands.includes(cmd)) {
-    if (!App.superuser) {
-      App.not_allowed()
-      return ans
-    }
-  }
-
   let cmd_sorted = cmd.split(``).sort().join(``)
   let command = App.commands_list_sorted_2[cmd_sorted]
 
@@ -954,6 +947,14 @@ App.execute_command = (message, ans) => {
   }
 
   let c = App.search_command(command)
+
+  // Check against the resolved command (could have been an alias, anagram, or typo match)
+  if (c && App.superuser_commands.some(x => App.commands[x] === c)) {
+    if (!App.superuser) {
+      App.not_allowed()
+      return ans
+    }
+  }
 
   if (c) {
     c.action(arg, ans)
@@ -989,8 +990,11 @@ App.inspect_command = (cmd) => {
 
   let s = App.cmd_prefix() + cmd
 
-  if (App.commands_list.includes(cmd)) {
-    s += `: ${App.commands[cmd].description}`
+  let c = App.commands_list.includes(cmd) ? App.search_command(cmd) : undefined
+
+  // Aliases aren't keys of App.commands, search_command resolves them
+  if (c) {
+    s += `: ${c.description}`
   }
   else {
     s += ` is not a valid command`

@@ -52,7 +52,10 @@ App.make_chat_message = (args = {}) => {
     link_preview_text = ans.link_preview_text
   }
 
-  if (args.link_url) {
+  let linksbar_edit = args.just_edited &&
+    !(App.linksbar_item && (App.linksbar_item.id === args.id))
+
+  if (args.link_url && !linksbar_edit) {
     let o = {
       id: args.id,
       url: args.link_url,
@@ -87,7 +90,8 @@ App.make_chat_message = (args = {}) => {
     }
   }
 
-  if (args.quote_user_id === App.user_id) {
+  // Replies to the user are highlights (but not the user replying to themselves)
+  if ((args.quote_user_id === App.user_id) && (args.user_id !== App.user_id)) {
     highlighted = true
   }
 
@@ -373,6 +377,7 @@ App.make_announcement_message = (args = {}) => {
   DOM.dataset(fmessage, `user_id`, args.user_id)
   DOM.dataset(fmessage, `media_source`, args.media_source)
   DOM.dataset(fmessage, `original_message`, args.message)
+  DOM.dataset(fmessage, `comment`, args.comment || ``)
 
   args.likes = args.likes || []
   DOM.dataset(fmessage, `likes`, args.likes)
@@ -421,9 +426,9 @@ App.insert_message = (args = {}) => {
     if (args.just_edited && args.id) {
       for (let item of DOM.els(`#chat_area .message_unit`)) {
         if (args.id === DOM.dataset(item, `id`)) {
-          let clone = DOM.clone(content_container)
-          item.replaceWith(clone)
-          message_unit = DOM.el_or_self(`.message_unit`, clone)
+          // Use the new node itself so its event listeners (image errors, etc) are kept
+          item.replaceWith(content_container)
+          message_unit = DOM.el_or_self(`.message_unit`, content_container)
 
           if (App.last_selected_message) {
             if (args.id === DOM.dataset(App.last_selected_message, `id`)) {
@@ -457,10 +462,8 @@ App.insert_message = (args = {}) => {
 
   if (last_message) {
     if ((mode === `chat`) && (DOM.dataset(last_message, `mode`) === `chat`)) {
-      if (
-        DOM.el(`.chat_username`, args.message).textContent ===
-        DOM.el(`.chat_username`, last_message).textContent
-      ) {
+      // Group by user id (usernames can change)
+      if (user_id && (user_id === DOM.dataset(last_message, `user_id`))) {
         if (
           DOM.els(`.chat_content`, last_message).length <
           App.config.max_same_post_messages
@@ -546,8 +549,19 @@ App.insert_message = (args = {}) => {
 }
 
 // Get reply text
+// It's generated when the reply starts, so the reply still works
+// if the original message is removed from the chat in the meantime
 App.get_quote_text = () => {
-  let ans = App.get_message_by_id(App.reply_id)
+  if (App.reply_quote) {
+    return App.reply_quote
+  }
+
+  return App.make_quote_text(App.reply_id)
+}
+
+// Make the quote text of a message
+App.make_quote_text = (id) => {
+  let ans = App.get_message_by_id(id)
 
   if (!ans || !ans[0]) {
     return ``
@@ -570,6 +584,10 @@ App.get_quote_text = () => {
   }
   else {
     quote = App.remove_urls(quote)
+  }
+
+  if (!quote) {
+    return ``
   }
 
   let length = quote.length
@@ -605,7 +623,7 @@ App.setup_reply = () => {
 
 // Prepare data to show the reply window
 App.start_reply = (target) => {
-  if (target.tagName === `A`) {
+  if (!target || (target.tagName === `A`)) {
     return
   }
 
@@ -618,7 +636,7 @@ App.start_reply = (target) => {
   let username = DOM.dataset(message, `username`)
   let user_id = DOM.dataset(message, `user_id`)
   let quote_id = DOM.dataset(unit, `quote_id`)
-  let omessage = DOM.dataset(unit, `original_message`)
+  let omessage = DOM.dataset(unit, `original_message`) || ``
   let id = DOM.dataset(unit, `id`)
 
   if (omessage.trim() === App.empty_message) {
@@ -632,13 +650,20 @@ App.start_reply = (target) => {
     }
   }
 
-  if (!username) {
+  if (!username || !id) {
+    return
+  }
+
+  let quote = App.make_quote_text(id)
+
+  if (!quote) {
     return
   }
 
   App.reply_username = username
   App.reply_id = id
   App.reply_user_id = user_id
+  App.reply_quote = quote
 
   App.show_reply()
   App.set_input_placeholder(`Replying to: ${username}`)
@@ -675,7 +700,6 @@ App.hide_reply = () => {
 
 // Submit the reply window
 App.submit_reply = () => {
-  App.hide_reply()
   let message = App.get_input()
 
   if (!message.trim()) {
@@ -685,16 +709,28 @@ App.submit_reply = () => {
   let quote = App.get_quote_text()
 
   if (!quote) {
+    App.hide_reply()
     return
   }
 
-  App.process_input({
+  App.hide_reply()
+
+  let sent = App.process_input({
     quote,
     message,
     quote_username: App.reply_username,
     quote_user_id: App.reply_user_id,
     quote_id: App.reply_id,
   })
+
+  // If it was rejected keep the reply open, otherwise the next submit would
+  // send the text as a normal message
+  if (sent === false) {
+    App.show_reply()
+  }
+  else {
+    App.disable_footer_expand()
+  }
 }
 
 // Adds a message to the fresh message list
@@ -741,7 +777,16 @@ App.start_edit = (unit) => {
   App.edit_container = unit.closest(`.message`)
   App.edit_unit = unit
   let uc = unit.closest(`.unit_data_container`)
-  let omessage = DOM.dataset(uc, `original_message`)
+  let omessage
+
+  // Media announcements edit their comment, not the displayed text
+  if (DOM.dataset(App.edit_container, `mode`) === `announcement`) {
+    omessage = DOM.dataset(App.edit_container, `comment`) || ``
+  }
+  else {
+    omessage = DOM.dataset(uc, `original_message`) || ``
+  }
+
   let quote_id = DOM.dataset(uc, `quote_id`)
   App.edit_original_message = omessage
   let text = App.edit_original_message
@@ -812,10 +857,15 @@ App.submit_edit = () => {
       return
     }
 
-    App.process_input({
+    let sent = App.process_input({
       message: new_message,
       edit_id,
     })
+
+    // Keep edit mode if it was rejected, otherwise the next submit would post a new message
+    if (sent === false) {
+      App.show_edit()
+    }
   }
   else if (mode === `announcement`) {
     App.do_edit_media_comment(type.split(`_`)[0], edit_id, new_message)

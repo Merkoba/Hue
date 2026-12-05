@@ -460,13 +460,13 @@ App.build_user_settings = () => {
 App.get_settings = () => {
   let settings_all = App.get_local_storage(App.ls_settings)
 
-  if (settings_all === null) {
+  if (!settings_all || (typeof settings_all !== `object`) || Array.isArray(settings_all)) {
     settings_all = {}
   }
 
   App.settings = settings_all[App.room_id]
 
-  if (!App.settings) {
+  if (!App.settings || (typeof App.settings !== `object`) || Array.isArray(App.settings)) {
     App.settings = {}
   }
 
@@ -479,8 +479,8 @@ App.get_settings = () => {
 
   for (let key in App.user_settings) {
     // Fill defaults
-    if ((App.settings[key] === undefined) ||
-      (App.settings[key].value === undefined)) {
+    if (!App.settings[key] || (typeof App.settings[key] !== `object`) ||
+      (App.settings[key].value === undefined) || !App.valid_setting_value(key, App.settings[key].value)) {
       App.loginfo(`Stor: Adding setting: ${key}`)
       App.settings[key] = {}
       set_default(key)
@@ -508,11 +508,34 @@ App.get_settings = () => {
   }
 }
 
+// Check that a stored setting value still makes sense for its widget
+App.valid_setting_value = (key, value) => {
+  if (value === App.default_setting_string) {
+    return true
+  }
+
+  let setting = App.user_settings[key]
+
+  if (setting.type === `checkbox`) {
+    return typeof value === `boolean`
+  }
+
+  if (setting.type === `select`) {
+    return setting.options.some(x => String(x.value) === String(value))
+  }
+
+  if ([`text`, `textarea`].includes(setting.type)) {
+    return typeof value === `string`
+  }
+
+  return true
+}
+
 // Saves the settings localStorage object
 App.save_settings = (force = false) => {
   let settings_all = App.get_local_storage(App.ls_settings)
 
-  if (settings_all === null) {
+  if (!settings_all || (typeof settings_all !== `object`) || Array.isArray(settings_all)) {
     settings_all = {}
   }
 

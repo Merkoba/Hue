@@ -74,7 +74,7 @@ App.play_radio = (radio) => {
   App.push_radio_queue(radio)
   App.playing_radio = radio
   App.radio_player.src = App.utilz.cache_bust_url(radio.url)
-  App.radio_player.play()
+  App.safe_play(App.radio_player)
   App.apply_radio_station_effects()
   App.check_radio_playing()
   App.room_state.last_radio_name = radio.name

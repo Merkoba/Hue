@@ -40,6 +40,14 @@ module.exports = (App) => {
     return false
   }
 
+  // Disconnect a globally banned user and send them to a message page
+  // so the client stops trying to reconnect
+  App.handler.get_out_banned = (socket) => {
+    let m = encodeURIComponent(`You are banned`)
+    App.handler.user_emit(socket, `redirect`, {location: `/message?message=${m}`})
+    App.handler.get_out(socket)
+  }
+
   // Bans a username globally
   App.handler.public.ban_username = async (socket, data) => {
     if (!socket.hue.superuser) {
@@ -332,6 +340,9 @@ module.exports = (App) => {
     delete App.vars.rooms[room_id]
     let room_files = App.i.path.join(App.vars.media_root, `room`, room_id)
     App.i.fs.rmSync(room_files, {recursive: true, force: true})
+
+    // Send everyone to the main room, otherwise clients keep trying to reconnect
+    App.handler.room_emit(room_id, `redirect`, {location: `/`})
     App.handler.disconnect_room_sockets(socket)
   }
 

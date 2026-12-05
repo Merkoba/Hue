@@ -99,7 +99,7 @@ module.exports = (App) => {
       let info = await App.db_manager.get_room([`id`, data.room_id])
 
       if (!info) {
-        return App.handler.get_out(socket)
+        return App.handler.room_not_found(socket, data.room_id)
       }
 
       await App.handler.do_join(socket, info, userinfo, data)
@@ -138,7 +138,7 @@ module.exports = (App) => {
       let info = await App.db_manager.get_room([`id`, data.room_id])
 
       if (!info) {
-        return App.handler.get_out(socket)
+        return App.handler.room_not_found(socket, data.room_id)
       }
 
       let userinfo = await App.db_manager.get_user([`id`, socket.hue.user_id])
@@ -149,6 +149,15 @@ module.exports = (App) => {
 
       await App.handler.do_join(socket, info, userinfo, data)
     }
+  }
+
+  // Send the client to the main room instead of letting it retry forever
+  App.handler.room_not_found = (socket, room_id) => {
+    if (room_id !== App.config.main_room_id) {
+      App.handler.user_emit(socket, `redirect`, {location: `/`})
+    }
+
+    App.handler.get_out(socket)
   }
 
   // Does a room join after successful authentication
@@ -163,7 +172,7 @@ module.exports = (App) => {
     }
 
     if (App.handler.user_is_banned(socket)) {
-      return App.handler.get_out(socket)
+      return App.handler.get_out_banned(socket)
     }
 
     if (!App.handler.user_is_invited(info, userinfo)) {

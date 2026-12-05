@@ -2,13 +2,13 @@
 App.get_room_state = () => {
   let room_state_all = App.get_local_storage(App.ls_room_state)
 
-  if (room_state_all === null) {
+  if (!room_state_all || (typeof room_state_all !== `object`) || Array.isArray(room_state_all)) {
     room_state_all = {}
   }
 
   App.room_state = room_state_all[App.room_id]
 
-  if (App.room_state === undefined) {
+  if (!App.room_state || (typeof App.room_state !== `object`) || Array.isArray(App.room_state)) {
     App.room_state = {}
   }
 
@@ -17,7 +17,9 @@ App.get_room_state = () => {
   for (let key in App.config) {
     if (key.startsWith(`room_state_default_`)) {
       let setting = key.replace(`room_state_default_`, ``)
-      if (App.room_state[setting] === undefined) {
+      // Also reset values of the wrong type (corrupt or from old versions)
+      if ((App.room_state[setting] === undefined) ||
+        (typeof App.room_state[setting] !== typeof App.config[key])) {
         App.room_state[setting] = App.config[key]
         changed = true
       }

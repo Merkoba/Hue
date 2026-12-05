@@ -41,7 +41,12 @@ module.exports = (manager, stuff) => {
     item.last_write = Date.now()
 
     try {
-      fs.writeFileSync(path, JSON.stringify(item.obj), `utf8`)
+      // Write to a temp file and rename so a crash can't leave a half written file
+      // The dot prefix makes directory listings skip it
+      let parsed = require(`path`).parse(path)
+      let tmp_path = require(`path`).join(parsed.dir, `.${parsed.base}.tmp`)
+      fs.writeFileSync(tmp_path, JSON.stringify(item.obj), `utf8`)
+      fs.renameSync(tmp_path, path)
     }
     catch (err) {
       stuff.logger.log_error(err)

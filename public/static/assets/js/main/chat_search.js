@@ -192,6 +192,9 @@ App.show_chat_search = (filter = ``) => {
         highlight_id = DOM.dataset(item, `message_id`)
         on_messages([DOM.clone(item)])
       }
+      else {
+        on_messages([])
+      }
     }
     else {
       let messages = DOM.clone_children(`#chat_area`).reverse()

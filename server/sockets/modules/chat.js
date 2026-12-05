@@ -93,6 +93,11 @@ module.exports = (App) => {
       }
 
       for (let i = 0; i < info.log_messages.length; i++) {
+        // Only chat messages can be edited this way (media comments have their own edit)
+        if (info.log_messages[i].type !== `chat`) {
+          continue
+        }
+
         if (info.log_messages[i].data.id === data.edit_id) {
           if (info.log_messages[i].data.user_id !== socket.hue.user_id) {
             return
@@ -125,6 +130,8 @@ module.exports = (App) => {
       }
 
       if (!edited) {
+        // The message was deleted or is too old, let the client know the edit failed
+        App.handler.user_emit(socket, `edit_failed`, {id: data.edit_id})
         return
       }
     }

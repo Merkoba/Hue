@@ -711,10 +711,14 @@ App.edited_media_comment = (data) => {
   for (let message of messages) {
     if (DOM.dataset(message, `id`) === data.id) {
       if (DOM.dataset(message, `type`) === `${data.type}_change`) {
+        // The item might not be in the changed list anymore (cropped)
+        let text = oitem ? oitem.message : data.comment || ``
         let content = DOM.el(`.announcement_content`, message)
-        content.textContent = oitem.message
+        content.textContent = text
+        App.urlize(content)
         let data_container = DOM.el_or_self(`.unit_data_container`, message)
-        DOM.dataset(data_container, `original_message`, data.comment)
+        DOM.dataset(data_container, `original_message`, text)
+        DOM.dataset(message, `comment`, data.comment)
       }
     }
   }

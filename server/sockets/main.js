@@ -47,7 +47,7 @@ module.exports = (App) => {
       App.handler.connection(socket)
 
       if (App.handler.user_is_banned(socket)) {
-        return App.handler.get_out(socket)
+        return App.handler.get_out_banned(socket)
       }
     }
     catch (err) {

@@ -39,7 +39,8 @@ App.start_mouse_events = () => {
             App.show_profile(username, user_id)
           }
         }
-        else if (e.target.classList.contains(`chat_quote_text`)) {
+        else if (e.target.closest(`.chat_quote_text`)) {
+          // closest() so clicks on formatted (bold, etc) parts of the quote also work
           let quote = e.target.closest(`.chat_quote`)
           let id = DOM.dataset(quote, `quote_id`)
           let ans = App.get_message_by_id(id)
@@ -314,6 +315,12 @@ App.media_info_mouse = () => {
     if (c) {
       let id = DOM.dataset(c, `id`)
       let button = App.get_message_container_by_id(id)
+
+      // The media message might not be in the chat anymore (e.g. trimmed or deleted)
+      if (!button) {
+        return
+      }
+
       App.show_chat_context_menu(button, e.clientX, e.clientY)
       e.preventDefault()
     }

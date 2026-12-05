@@ -47,7 +47,7 @@ App.play_tv = () => {
   }
   else if (App.current_tv().type === `video`) {
     if (DOM.el(`#media_video_tv`)) {
-      DOM.el(`#media_video_tv`).play()
+      App.safe_play(DOM.el(`#media_video_tv`))
     }
   }
 }
@@ -151,7 +151,7 @@ App.show_video_tv = (play = true) => {
   DOM.el(`#media_video_tv`).src = item.source
 
   if (play) {
-    DOM.el(`#media_video_tv`).play()
+    App.safe_play(DOM.el(`#media_video_tv`))
   }
 
   App.after_show_tv()
@@ -316,7 +316,7 @@ App.receive_tv_progress = (data) => {
     }
 
     DOM.el(`#media_video_tv`).currentTime = data.progress
-    DOM.el(`#media_video_tv`).play()
+    App.safe_play(DOM.el(`#media_video_tv`))
   }
 }
 
@@ -336,7 +336,7 @@ App.setup_tv_upload_comment = () => {
 
   DOM.ev(video, `loadedmetadata`, () => {
     video.currentTime = 0
-    video.play()
+    App.safe_play(video)
     video.pause()
   })
 

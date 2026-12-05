@@ -160,6 +160,7 @@ App.input_to_thirdperson = (text) => {
 
 // Process user's input messages
 // Checks if it is a command and executes it
+// Returns false if the message was rejected (and the input kept)
 // Or sends a chat message to the server
 App.process_input = (args = {}) => {
   let def_args = {
@@ -170,7 +171,7 @@ App.process_input = (args = {}) => {
   App.utilz.def_args(def_args, args)
 
   if (!args.message.trim()) {
-    return
+    return false
   }
 
   args.message = App.utilz.remove_pre_empty_lines(args.message)
@@ -189,20 +190,21 @@ App.process_input = (args = {}) => {
   }
   else {
     if (!App.check_limited()) {
-      return
+      return false
     }
 
     // The server drops messages with too many lines, keep the input so it's not lost
     if (num_lines > App.config.max_num_newlines) {
       App.checkmsg(`Message has too many lines (max ${App.config.max_num_newlines})`)
-      return
+      return false
     }
 
     if (args.message.length > App.config.max_input_length) {
       args.message = args.message.substring(0, App.config.max_input_length)
     }
 
-    if (args.automedia && App.get_setting(`automedia`)) {
+    // Edits and replies are always chat messages, never media changes
+    if (args.automedia && !args.edit_id && !args.quote && App.get_setting(`automedia`)) {
       if (App.automedia(args)) {
         return
       }
@@ -225,6 +227,8 @@ App.process_input = (args = {}) => {
   if (args.clr_input) {
     App.clear_input()
   }
+
+  return true
 }
 
 // Add a new line at the end of the input
