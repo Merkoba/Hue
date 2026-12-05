@@ -1,13 +1,14 @@
 module.exports = (App) => {
   // Get ip address
-  // X-Forwarded-For is only trusted when the connection comes from a local proxy
-  // and only the last entry (added by that proxy) is used, the rest is client-controlled
+  // X-Forwarded-For is only trusted when the connection comes from a proxy on a
+  // loopback/private address (same machine, docker, LAN), and only its last entry
+  // (added by that proxy) is used, the rest is client-controlled
   App.handler.get_ip_address = (socket) => {
     let remote = socket.client.conn.remoteAddress || ``
     let xff = socket.client.request.headers[`x-forwarded-for`]
-    let local = [`127.0.0.1`, `::1`, `::ffff:127.0.0.1`].includes(remote)
+    let trusted = remote && App.vars.is_private_ip(remote)
 
-    if (local && (typeof xff === `string`) && xff.trim()) {
+    if (trusted && (typeof xff === `string`) && xff.trim()) {
       return xff.split(`,`).pop().trim()
     }
 

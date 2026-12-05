@@ -15,11 +15,12 @@ module.exports = (App) => {
     }
 
     if (socket.hue.room_id !== undefined) {
-      if (App.vars.rooms[socket.hue.room_id] === undefined) {
-        return
-      }
+      // The room object is gone if the room was deleted, still clean user_rooms below
+      let room_exists = App.vars.rooms[socket.hue.room_id] !== undefined
 
-      delete App.vars.rooms[socket.hue.room_id].userlist[socket.hue.user_id]
+      if (room_exists) {
+        delete App.vars.rooms[socket.hue.room_id].userlist[socket.hue.user_id]
+      }
 
       if (App.vars.user_rooms[socket.hue.user_id] !== undefined) {
         for (let i = 0; i < App.vars.user_rooms[socket.hue.user_id].length; i++) {
@@ -34,6 +35,10 @@ module.exports = (App) => {
         if (App.vars.user_rooms[socket.hue.user_id].length === 0) {
           delete App.vars.user_rooms[socket.hue.user_id]
         }
+      }
+
+      if (!room_exists) {
+        return
       }
     }
 

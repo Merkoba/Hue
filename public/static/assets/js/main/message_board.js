@@ -123,6 +123,11 @@ App.do_message_board_edit = (send = true) => {
       return
     }
 
+    // The server rejects (and penalizes) edits in limited mode too
+    if (!App.check_limited()) {
+      return
+    }
+
     App.socket_emit(`message_board_post`, {id, message})
   }
 }

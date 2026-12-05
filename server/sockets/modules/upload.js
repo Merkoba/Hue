@@ -46,7 +46,9 @@ module.exports = (App) => {
 
       // Limit simultaneous uploads per user (each one is buffered in memory)
       let prefix = `${socket.hue.user_id}_`
-      let active = Object.keys(App.vars.files).filter(k => k.startsWith(prefix)).length
+      // Cancelled uploads stay in the list until the cleanup loop, they don't count
+      let active = Object.keys(App.vars.files)
+        .filter(k => k.startsWith(prefix) && !App.vars.files[k].cancelled).length
 
       if (active >= (App.sconfig.max_concurrent_uploads || 3)) {
         return fail()

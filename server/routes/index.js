@@ -381,7 +381,10 @@ module.exports = (db_manager, config, sconfig, utilz) => {
         req.session.destroy(() => {})
         let m = encodeURIComponent(`Wrong username or password`)
         let form_username = encodeURIComponent(username)
-        res.redirect(`/login?message=${m}&form_username=${form_username}`)
+        let from = encodeURIComponent(fromurl)
+
+        // Keep fromurl so the user still goes to the right room after retrying
+        res.redirect(`/login?message=${m}&form_username=${form_username}&fromurl=${from}`)
       }
     }
     catch (err) {
@@ -473,7 +476,12 @@ module.exports = (db_manager, config, sconfig, utilz) => {
 
   // Helper function
   function already_exists(res, username) {
-    let m = encodeURIComponent(`Username already exists`)
+    register_error(res, username, `Username already exists`)
+  }
+
+  // Back to the register form with a message (for errors the form can't check itself)
+  function register_error(res, username, message) {
+    let m = encodeURIComponent(message)
     let form_username = encodeURIComponent(username)
 
     res.redirect(
@@ -519,11 +527,11 @@ module.exports = (db_manager, config, sconfig, utilz) => {
 
     // Avoid cases like admin:admin
     if (uname === passw) {
-      return bad_request(res)
+      return register_error(res, username, `The password can't be the same as the username`)
     }
 
     if (view.banned_passwords.includes(passw)) {
-      return bad_request(res)
+      return register_error(res, username, `That password is not allowed`)
     }
 
     if (sconfig.use_register_code) {
@@ -559,7 +567,7 @@ module.exports = (db_manager, config, sconfig, utilz) => {
     }
 
     if (!ok) {
-      return bad_request(res)
+      return register_error(res, username, `Invalid registration code`)
     }
 
     try {

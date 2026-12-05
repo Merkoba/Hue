@@ -10,7 +10,8 @@ App.urlize_html = (html, limit_width = true, force_full = false) => {
     let cls = `generic action`
 
     // Stop at whitespace, quotes, brackets, pipes, and escaped html entities
-    let url_regex = /(^|\s|;)(https?:\/\/(?:(?!&(?:quot|#39|#x27|lt|gt|nbsp);)[^\s"<>|]){3,})/g
+    // Allowed before a url: start, whitespace, ';' (end of an entity like &gt;), quotes, '('
+    let url_regex = /(^|[\s;"'(])(https?:\/\/(?:(?!&(?:quot|#39|#x27|lt|gt|nbsp);)[^\s"<>|]){3,})/g
 
     let make_link = (url) => {
       let u = url
@@ -56,7 +57,15 @@ App.urlize_html = (html, limit_width = true, force_full = false) => {
       }
 
       parts[i] = part.replace(url_regex, (match, before, url) => {
-        return `${before}${make_link(url)}`
+        let after = ``
+
+        // (https://example.com) shouldn't include the closing paren
+        if (url.endsWith(`)`) && !url.includes(`(`)) {
+          url = url.slice(0, -1)
+          after = `)`
+        }
+
+        return `${before}${make_link(url)}${after}`
       })
     }
 

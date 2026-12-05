@@ -683,7 +683,7 @@ App.open_url_menu_by_media_id = (type, id) => {
 App.do_edit_media_comment = (type, id, comment) => {
   if (comment.length > App.config.max_media_comment_length) {
     App.checkmsg(`Comment is too long (max ${App.config.max_media_comment_length})`)
-    return
+    return false
   }
 
   App.socket_emit(`edit_media_comment`, {
@@ -691,6 +691,8 @@ App.do_edit_media_comment = (type, id, comment) => {
     id,
     comment,
   })
+
+  return true
 }
 
 // After response from the server after editing media comment

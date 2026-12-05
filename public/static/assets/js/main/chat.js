@@ -727,6 +727,7 @@ App.submit_reply = () => {
   // send the text as a normal message
   if (sent === false) {
     App.show_reply()
+    App.set_input_placeholder(`Replying to: ${App.reply_username}`)
   }
   else {
     App.disable_footer_expand()
@@ -868,8 +869,13 @@ App.submit_edit = () => {
     }
   }
   else if (mode === `announcement`) {
-    App.do_edit_media_comment(type.split(`_`)[0], edit_id, new_message)
-    App.clear_input()
+    // Keep the text and edit mode if it was rejected
+    if (App.do_edit_media_comment(type.split(`_`)[0], edit_id, new_message)) {
+      App.clear_input()
+    }
+    else {
+      App.show_edit()
+    }
   }
 }
 
