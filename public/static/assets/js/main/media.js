@@ -1232,6 +1232,10 @@ App.change_media_source = (args = {}) => {
     return true
   }
 
+  if (!App.check_limited()) {
+    return false
+  }
+
   App.socket_emit(`change_${args.what}_source`, {src: args.src, comment: args.comment})
 }
 

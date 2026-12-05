@@ -366,6 +366,12 @@ App.start_socket = () => {
     if (App.started) {
       App.on_disconnect()
     }
+    else if (!App.room_locked && !App.user_leaving && !App.initial_join_retried) {
+      // The first join failed (e.g. the page token expired while loading), retry once
+      App.initial_join_retried = true
+      App.connecting = false
+      App.refresh_client()
+    }
   })
 
   App.socket.on(`update`, (obj) => {

@@ -44,6 +44,14 @@ module.exports = (App) => {
         return
       }
 
+      // Limit simultaneous uploads per user (each one is buffered in memory)
+      let prefix = `${socket.hue.user_id}_`
+      let active = Object.keys(App.vars.files).filter(k => k.startsWith(prefix)).length
+
+      if (active >= (App.sconfig.max_concurrent_uploads || 3)) {
+        return fail()
+      }
+
       // Max size in KB for each kind of upload
       let max_sizes = {
         image_upload: App.config.max_image_size,

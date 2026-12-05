@@ -1,6 +1,11 @@
 module.exports = (App) => {
   // Handles tv source changes
   App.handler.public.change_tv_source = async (socket, data) => {
+    if (!App.handler.check_limited(socket)) {
+      App.handler.add_spam(socket, App.vars.limited_spam)
+      return
+    }
+
     if ((typeof data.src !== `string`) || (data.src.length === 0)) {
       return
     }
@@ -253,6 +258,10 @@ module.exports = (App) => {
       return
     }
 
+    if ((typeof data.tv_source !== `string`) || (data.tv_source.length > App.config.max_media_source_length)) {
+      return
+    }
+
     let sockets = await App.handler.get_user_sockets_per_room_by_username(
       socket.hue.room_id,
       data.username,
@@ -285,6 +294,14 @@ module.exports = (App) => {
   // If a user responds this sends the progress to another user
   App.handler.public.report_tv_progress = async (socket, data) => {
     if ((typeof data.requester !== `string`) || !data.progress) {
+      return
+    }
+
+    if ((typeof data.progress !== `number`) || !Number.isFinite(data.progress) || (data.progress < 0)) {
+      return
+    }
+
+    if (!App.vars.tv_link_types.includes(data.type)) {
       return
     }
 

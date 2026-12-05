@@ -1,6 +1,11 @@
 module.exports = (App) => {
   // Handles message board posting
   App.handler.public.message_board_post = async (socket, data) => {
+    if (!App.handler.check_limited(socket)) {
+      App.handler.add_spam(socket, App.vars.limited_spam)
+      return
+    }
+
     if ((typeof data.message !== `string`) || !data.message) {
       return
     }
@@ -133,11 +138,15 @@ module.exports = (App) => {
 
   // Deletes a message board post
   App.handler.public.delete_message_board_post = async (socket, data) => {
-    if (!data.id) {
+    if ((typeof data.id !== `string`) || !data.id) {
       return
     }
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
 
     for (let i = 0; i < info.message_board_posts.length; i++) {
       let item = info.message_board_posts[i]
@@ -166,11 +175,15 @@ module.exports = (App) => {
 
   // Bump a message board post
   App.handler.public.bump_message_board_post = async (socket, data) => {
-    if (!data.id) {
+    if ((typeof data.id !== `string`) || !data.id) {
       return
     }
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
 
     for (let i = 0; i < info.message_board_posts.length; i++) {
       let item = info.message_board_posts[i]
@@ -179,6 +192,25 @@ module.exports = (App) => {
         if (!App.handler.check_message_board_modify(socket, item, info)) {
           App.handler.user_emit(socket, `forbidden_user`, {})
           return
+        }
+
+        // Bumping uses the same cooldown as posting, otherwise it could be used to bypass it
+        if (!App.handler.is_admin_or_op(socket)) {
+          let userinfo = await App.db_manager.get_user([`id`, socket.hue.user_id])
+
+          if (!userinfo) {
+            return
+          }
+
+          let diff = Date.now() - userinfo.last_message_board_post_date
+          let wait = App.sconfig.message_board_wait_delay * 60 * 1000
+
+          if (diff < wait) {
+            App.handler.user_emit(socket, `message_board_wait`, {remaining: wait - diff})
+            return
+          }
+
+          userinfo.last_message_board_post_date = Date.now()
         }
 
         let now = Date.now()

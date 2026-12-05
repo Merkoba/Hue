@@ -1,6 +1,11 @@
 module.exports = (App) => {
   // Handles image source changes
   App.handler.public.change_image_source = async (socket, data) => {
+    if (!App.handler.check_limited(socket)) {
+      App.handler.add_spam(socket, App.vars.limited_spam)
+      return
+    }
+
     if ((typeof data.src !== `string`) || (data.src.length === 0)) {
       return
     }

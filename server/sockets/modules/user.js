@@ -23,6 +23,13 @@ module.exports = (App) => {
       return
     }
 
+    // Superuser rights come from the username, so they can't be taken by renaming
+    // Superusers themselves can still change the case of their own name
+    if (App.handler.is_superuser_name(data.username) && !socket.hue.superuser) {
+      App.handler.user_emit(socket, `username_already_exists`, {username: data.username})
+      return
+    }
+
     let ans = await App.db_manager.change_username(socket.hue.user_id, old_username, data.username)
 
     if (!ans) {
@@ -67,6 +74,15 @@ module.exports = (App) => {
     try {
       await App.db_manager.change_user_password(socket.hue.user_id, data.password)
       App.handler.user_emit(socket, `password_changed`, {})
+
+      // Close the user's other connections (e.g. a session someone else might be using)
+      let sockets = await App.handler.get_all_sockets()
+
+      for (let socc of sockets) {
+        if (socc && socc.hue && (socc.id !== socket.id) && (socc.hue.user_id === socket.hue.user_id)) {
+          socc.disconnect()
+        }
+      }
     }
     catch (err) {
       App.logger.log_error(err)

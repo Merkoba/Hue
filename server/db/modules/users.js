@@ -19,8 +19,20 @@ module.exports = (manager, stuff) => {
     }
   }
 
+  // Usernames currently being created (lowercase)
+  // Prevents two simultaneous registrations of the same name
+  let pending_usernames = new Set()
+
   // Creates a user
   manager.create_user = async (info) => {
+    let lower = info.username.toLowerCase()
+
+    if (pending_usernames.has(lower)) {
+      throw new Error(`Username already exists`)
+    }
+
+    pending_usernames.add(lower)
+
     try {
       if (await manager.get_user([`username`, info.username])) {
         throw new Error(`Username already exists`)
@@ -42,6 +54,9 @@ module.exports = (manager, stuff) => {
     catch (err) {
       stuff.logger.log_error(err)
       throw err
+    }
+    finally {
+      pending_usernames.delete(lower)
     }
   }
 

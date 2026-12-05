@@ -123,8 +123,18 @@ function get_config_mtime() {
 
 function start_config_check() {
 	setInterval(() => {
-		if (get_config_mtime() !== config_mtime) {
-			build_config()
+		// A bad edit (e.g. invalid yaml/json) must not crash the running server
+		// The previous config stays in place until the files are fixed
+		try {
+			let mtime = get_config_mtime()
+
+			if (mtime !== config_mtime) {
+				config_mtime = mtime
+				build_config()
+			}
+		}
+		catch (err) {
+			console.error(`Config reload failed: ${err.message}`)
 		}
 	}, config_check_delay)
 }
@@ -133,9 +143,25 @@ async function create_db_backup() {
 	let store_path = path.join(__dirname, `../${sconfig.db_store_path}`)
 
 	try {
-		let file = `${store_path}/backups/${parseInt(Date.now() / 1000)}.tar.gz`
+		let backups_path = `${store_path}/backups`
+		let file = `${backups_path}/${parseInt(Date.now() / 1000)}.tar.gz`
 		await tar.c({file, gzip: true}, [`${store_path}/users`, `${store_path}/rooms`])
 		utilz.loginfo(`DB backup created`)
+
+		// Optionally keep only the most recent backups (off unless configured)
+		let max_backups = parseInt(sconfig.max_db_backups)
+
+		if (!(max_backups > 0)) {
+			return
+		}
+
+		let backups = fs.readdirSync(backups_path)
+			.filter(x => /^\d+\.tar\.gz$/.test(x))
+			.sort((a, b) => parseInt(b) - parseInt(a))
+
+		for (let old of backups.slice(max_backups)) {
+			fs.rmSync(path.join(backups_path, old), {force: true})
+		}
 	}
 	catch (err) {
 		console.error(err)

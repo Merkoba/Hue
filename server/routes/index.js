@@ -248,21 +248,8 @@ module.exports = (db_manager, config, sconfig, utilz) => {
           res.redirect(`/login?fromurl=${fromurl}`)
         }
         else {
-          jwt.sign(
-            {
-              exp: Math.floor(Date.now() + sconfig.jwt_expiration),
-              data: {id: req.session.user_id},
-            },
-            sconfig.jwt_secret,
-            (err, token) => {
-              if (err) {
-                return next(err)
-              }
-
-              req.jwt_token = token
-              next()
-            },
-          )
+          req.jwt_token = await make_token(req.session.user_id)
+          next()
         }
       }
       catch (err) {
@@ -271,6 +258,53 @@ module.exports = (db_manager, config, sconfig, utilz) => {
       }
     }
   }
+
+  // Create a short lived token used to join rooms through the socket
+  // 'exp' is in seconds, jwt_expiration is in milliseconds
+  function make_token(user_id) {
+    return new Promise((resolve, reject) => {
+      jwt.sign(
+        {
+          exp: Math.floor((Date.now() + sconfig.jwt_expiration) / 1000),
+          data: {id: user_id},
+        },
+        sconfig.jwt_secret,
+        (err, token) => {
+          if (err) {
+            reject(err)
+          }
+          else {
+            resolve(token)
+          }
+        },
+      )
+    })
+  }
+
+  // Get a fresh token to (re)connect to the socket
+  router.get(`/api/token`, async (req, res, next) => {
+    res.setHeader(`Cache-Control`, `no-store`)
+
+    try {
+      if (req.session.user_id === undefined) {
+        return res.status(401).json({error: `not_logged_in`})
+      }
+
+      let user = await db_manager.get_user([`id`, req.session.user_id])
+
+      if (!user || (req.session.password_date !== user.password_date)) {
+        req.session.destroy(() => {})
+        return res.status(401).json({error: `not_logged_in`})
+      }
+
+      let token = await make_token(req.session.user_id)
+      res.json({token, user_id: req.session.user_id})
+    }
+    catch (err) {
+      console.error(err)
+      res.status(500).json({error: `server_error`})
+    }
+  })
 
   // Login GET
   router.get(`/login`, check_url, (req, res, next) => {
@@ -540,6 +574,10 @@ module.exports = (db_manager, config, sconfig, utilz) => {
       }
     }
     catch (err) {
+      if (err && (err.message === `Username already exists`)) {
+        return already_exists(res, username)
+      }
+
       console.error(err)
       next(err)
     }

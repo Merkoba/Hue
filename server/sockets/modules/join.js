@@ -184,7 +184,7 @@ module.exports = (App) => {
       return App.handler.get_out(socket)
     }
 
-    if (App.sconfig.superuser_usernames.includes(userinfo.username)) {
+    if (App.handler.is_superuser_name(userinfo.username)) {
       socket.hue.superuser = true
     }
 

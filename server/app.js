@@ -14,6 +14,15 @@ module.exports = (db_manager, config, sconfig, utilz) => {
 
   let app = express()
   app.set(`trust proxy`, 1)
+  app.disable(`x-powered-by`)
+
+  // Basic security headers
+  app.use((req, res, next) => {
+    res.setHeader(`X-Content-Type-Options`, `nosniff`)
+    res.setHeader(`X-Frame-Options`, `SAMEORIGIN`)
+    res.setHeader(`Referrer-Policy`, `strict-origin-when-cross-origin`)
+    next()
+  })
 
   // Limit to x reqs per y mins
   let limiter = rateLimit({
@@ -47,7 +56,13 @@ module.exports = (db_manager, config, sconfig, utilz) => {
       saveUninitialized: false,
       secret: sconfig.session_secret,
       resave: false,
-      cookie: {maxAge: sconfig.session_cookie_max_age},
+      cookie: {
+        maxAge: sconfig.session_cookie_max_age,
+        httpOnly: true,
+        sameSite: `lax`,
+        // Secure when the request came through https (uses the trust proxy setting)
+        secure: `auto`,
+      },
     }),
   )
 

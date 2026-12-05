@@ -118,7 +118,8 @@ App.do_message_board_edit = (send = true) => {
       return
     }
 
-    if (message === text.textContent) {
+    // Compare with the original text, not the rendered (formatted) one
+    if (message === DOM.dataset(post, `original_message`)) {
       return
     }
 
@@ -299,6 +300,15 @@ App.submit_message_board_post = () => {
   let message = App.utilz.remove_multiple_empty_lines(DOM.el(`#message_board_textarea`).value).trim()
 
   if (!message || (message.length > App.config.max_message_board_post_length)) {
+    return
+  }
+
+  if (message.split(`\n`).length > App.config.max_num_newlines) {
+    App.checkmsg(`Message has too many lines (max ${App.config.max_num_newlines})`)
+    return
+  }
+
+  if (!App.check_limited()) {
     return
   }
 

@@ -5,12 +5,39 @@ App.reload_client = () => {
 }
 
 // Reconnect asynchronously
-App.refresh_client = () => {
+App.refresh_client = async () => {
   if (App.connecting || App.room_locked || App.socket.connected) {
     return
   }
 
   App.connecting = true
+
+  // Tokens are short lived so get a new one before reconnecting
+  try {
+    let res = await fetch(`/api/token`, {credentials: `same-origin`, cache: `no-store`})
+
+    if (res.status === 401) {
+      // Session ended (logged out or password changed)
+      let fromurl = encodeURIComponent(window.location.pathname)
+      App.goto_url(`/login?fromurl=${fromurl}`, `same`)
+      return
+    }
+
+    if (!res.ok) {
+      throw new Error(`Token request failed: ${res.status}`)
+    }
+
+    let json = await res.json()
+    App.jwt_token = json.token
+  }
+  catch (err) {
+    // Server is probably down, try again later
+    App.loginfo(`Could not get a token: ${err}`)
+    App.connecting = false
+    App.on_disconnect()
+    return
+  }
+
   App.start_socket()
 }
 

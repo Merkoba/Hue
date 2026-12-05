@@ -190,7 +190,7 @@ module.exports = (App) => {
     let id = userinfo.id
     let current_role = info.keys[id] || App.vars.default_role
 
-    if (!socket.hue.superuser && App.sconfig.superuser_usernames.includes(userinfo.username)) {
+    if (!socket.hue.superuser && App.handler.is_superuser_name(userinfo.username)) {
       App.handler.user_emit(socket, `forbidden_user`, {})
       return
     }
@@ -288,6 +288,17 @@ module.exports = (App) => {
     })
 
     App.handler.push_admin_log_message(socket, `unbanned "${userinfo.username}"`)
+  }
+
+  // Check if a username is in the superusers list (case insensitive like usernames)
+  App.handler.is_superuser_name = (username) => {
+    if (typeof username !== `string`) {
+      return false
+    }
+
+    let list = App.sconfig.superuser_usernames || []
+    let lower = username.toLowerCase()
+    return list.some(x => (typeof x === `string`) && (x.toLowerCase() === lower))
   }
 
   // Checks if socket is admin or op
@@ -495,6 +506,12 @@ module.exports = (App) => {
       return
     }
 
+    // Don't hand out superuser names through renames
+    if (App.handler.is_superuser_name(data.new) && !App.handler.is_superuser_name(data.original)) {
+      App.handler.user_emit(socket, `forbidden_user`, {})
+      return
+    }
+
     let userinfo = await App.db_manager.get_user([`username`, data.original])
 
     if (!userinfo) {
@@ -554,6 +571,14 @@ module.exports = (App) => {
     }
 
     await App.db_manager.change_user_password(userinfo.id, data.password)
+
+    // Existing connections of that user were made with the old password
+    for (let socc of await App.handler.get_all_sockets()) {
+      if (socc && socc.hue && (socc.id !== socket.id) && (socc.hue.user_id === userinfo.id)) {
+        socc.disconnect()
+      }
+    }
+
     App.handler.user_emit(socket, `done`, {})
   }
 }
