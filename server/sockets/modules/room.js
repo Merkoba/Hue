@@ -166,6 +166,11 @@ module.exports = (App) => {
       return
     }
 
+    if (!App.handler.is_valid_image(data.image_file, data.extension)) {
+      App.handler.user_emit(socket, `upload_error`, {})
+      return
+    }
+
     let file_name = `background.${data.extension}`
     let container = App.i.path.join(App.vars.media_root, `room`, socket.hue.room_id)
 
@@ -227,6 +232,7 @@ module.exports = (App) => {
         })
 
         if (!full_file) {
+          App.handler.user_emit(socket, `image_not_found`, {})
           return
         }
 
@@ -237,6 +243,7 @@ module.exports = (App) => {
       }
       catch (err) {
         App.logger.log_error(err)
+        App.handler.user_emit(socket, `image_not_found`, {})
       }
     }
   }

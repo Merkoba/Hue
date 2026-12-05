@@ -35,17 +35,20 @@ App.play_tv = () => {
     return
   }
 
-  if (App.current_tv().type === `youtube`) {
+  // Use the loaded tv (could be an older one if the tv is locked), not the latest change
+  let type = App.loaded_tv.type || App.current_tv().type
+
+  if (type === `youtube`) {
     if (App.youtube_tv_player) {
       App.youtube_tv_player.playVideo()
     }
   }
-  else if (App.current_tv().type === `twitch`) {
+  else if (type === `twitch`) {
     if (App.twitch_tv_player) {
       App.twitch_tv_player.play()
     }
   }
-  else if (App.current_tv().type === `video`) {
+  else if (type === `video`) {
     if (DOM.el(`#media_video_tv`)) {
       App.safe_play(DOM.el(`#media_video_tv`))
     }
@@ -72,7 +75,7 @@ App.show_youtube_tv = (play = true) => {
   let item = App.loaded_tv
   App.before_show_tv(item)
   App.show_media_info_loading(`tv`)
-  let id = App.utilz.get_youtube_id(item.source)
+  let id = App.utilz.get_youtube_id(item.source) || []
 
   if (id[0] === `video`) {
     let seconds = App.utilz.get_youtube_time(item.source)
@@ -120,8 +123,15 @@ App.show_twitch_tv = (play = true) => {
   App.show_media_info_loading(`tv`)
   let id = App.utilz.get_twitch_id(item.source)
 
+  if (!id) {
+    App.hide_media_info_loading(`tv`)
+    DOM.hide(`#media_tv_loading`)
+    return
+  }
+
   if (id[0] === `video`) {
-    App.twitch_tv_player.setVideoSource(item.source)
+    // The embed api takes the video id prefixed with 'v'
+    App.twitch_tv_player.setVideo(`v${id[1]}`)
   }
   else if (id[0] === `channel`) {
     App.twitch_tv_player.setChannel(id[1])
@@ -397,25 +407,49 @@ App.start_screen_capture = async (seconds) => {
     return
   }
 
-  let display_stream = await navigator.mediaDevices.getDisplayMedia({
-    video: {mediaSource: `screen`},
-  })
+  let display_stream, audio_stream
 
-  let audio_stream = await navigator.mediaDevices.getUserMedia({
-    audio: true,
-  })
+  try {
+    display_stream = await navigator.mediaDevices.getDisplayMedia({
+      video: {mediaSource: `screen`},
+    })
+  }
+  catch (err) {
+    // The user cancelled the screen picker or it's not supported
+    App.loginfo(`Screen capture cancelled: ${err.message}`)
+    return
+  }
+
+  // The microphone is optional, record the screen alone if it's not available
+  try {
+    audio_stream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+    })
+  }
+  catch (err) {
+    audio_stream = undefined
+  }
 
   let tracks = [
     ...display_stream.getTracks(),
-    ...audio_stream.getTracks(),
+    ...audio_stream ? audio_stream.getTracks() : [],
   ]
 
   let stream = new MediaStream(tracks)
-
   let recorded_chunks = []
-  App.screen_capture_recorder = new MediaRecorder(stream, {
-    mimeType: `video/webm`,
-  })
+  let mime = App.get_recorder_mime(`video`)
+
+  try {
+    App.screen_capture_recorder = new MediaRecorder(stream, mime ? {mimeType: mime} : {})
+  }
+  catch (err) {
+    for (let track of stream.getTracks()) {
+      track.stop()
+    }
+
+    App.checkmsg(`Screen recording is not supported in this browser`)
+    return
+  }
 
   App.screen_capture_recorder.ondataavailable = (e) => {
     if (e.data.size > 0) {
@@ -428,14 +462,24 @@ App.start_screen_capture = async (seconds) => {
       track.stop()
     }
 
+    // Use the format the browser actually recorded in
+    let info = App.get_recorder_file_info(App.screen_capture_recorder, `video`)
+
     let blob = new Blob(recorded_chunks, {
-      type: `video/webm`,
+      type: info.type,
     })
 
-    blob.name = `capture.webm`
+    blob.name = `capture.${info.extension}`
     App.upload_mode = `video`
     App.show_tv_upload_comment(blob, `capture`)
     recorded_chunks = []
+  }
+
+  // Stop when the user ends sharing through the browser's own controls
+  for (let track of display_stream.getVideoTracks()) {
+    track.addEventListener(`ended`, () => {
+      App.stop_screen_capture()
+    })
   }
 
   App.screen_capture_popup = App.show_action_popup({
@@ -456,8 +500,47 @@ App.start_screen_capture = async (seconds) => {
 // Stop screen capture
 App.stop_screen_capture = () => {
   clearTimeout(App.screen_capture_timeout)
-  App.screen_capture_popup.close()
-  App.screen_capture_recorder.stop()
+
+  if (App.screen_capture_popup) {
+    App.screen_capture_popup.close()
+  }
+
+  // stop() throws if the recorder is already inactive
+  if (App.screen_capture_recorder && (App.screen_capture_recorder.state !== `inactive`)) {
+    App.screen_capture_recorder.stop()
+  }
+}
+
+// Get a recording format the browser supports
+App.get_recorder_mime = (kind) => {
+  let options = kind === `video` ?
+    [`video/webm`, `video/mp4`] :
+    [`audio/webm`, `audio/ogg`, `audio/mp4`]
+
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) {
+    return
+  }
+
+  return options.find(x => MediaRecorder.isTypeSupported(x))
+}
+
+// Get the mime type and file extension of a recording
+// These must match the real content, the file is served based on its extension
+App.get_recorder_file_info = (recorder, kind) => {
+  let mime = (recorder && recorder.mimeType) || ``
+
+  if (mime.includes(`mp4`)) {
+    return kind === `video` ?
+      {type: `video/mp4`, extension: `mp4`} :
+      {type: `audio/mp4`, extension: `m4a`}
+  }
+
+  if (mime.includes(`ogg`)) {
+    return {type: `audio/ogg`, extension: `ogg`}
+  }
+
+  // webm is the default for most browsers, audio only webm is still uploaded as a video file
+  return {type: kind === `video` ? `video/webm` : `audio/webm`, extension: `webm`}
 }
 
 // Show tv loaded

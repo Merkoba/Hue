@@ -260,28 +260,39 @@ module.exports = (App) => {
   App.handler.download_media = async (socket, args = {}) => {
     let max_size = 1024 * 1024 * args.max_size
 
-    let head_res = await App.vars.fetch(args.src, {
-      method: `HEAD`,
-      size: max_size,
-      timeout: App.sconfig.link_fetch_timeout || 10000,
-    })
+    // Without a timeout a slow server would keep the room's media change lock forever
+    let timeout = App.sconfig.media_download_timeout || 60000
 
-    if (!head_res.ok) {
-      App.logger.log_error(`Failed to fetch media headers: ${head_res.statusText}`)
-      return
+    // Check the size first when the server supports HEAD
+    // Many servers don't (405), the GET below enforces the size limit anyway
+    try {
+      let head_res = await App.vars.fetch(args.src, {
+        method: `HEAD`,
+        timeout: App.sconfig.link_fetch_timeout || 10000,
+      })
+
+      if (head_res.ok) {
+        let content_length = head_res.headers.get(`Content-Length`)
+
+        if (content_length && (parseInt(content_length) > max_size)) {
+          App.logger.log_error(`Media is too large: ${content_length} bytes`)
+          return
+        }
+      }
     }
-
-    let content_length = head_res.headers.get(`Content-Length`)
-
-    if (content_length && (parseInt(content_length) > max_size)) {
-      App.logger.log_error(`Media is too large: ${content_length} bytes`)
-      return
+    catch (err) {
+      // Blocked addresses must not be retried with GET
+      if (err.message && err.message.includes(`Blocked`)) {
+        throw err
+      }
     }
 
     // 'size' makes node-fetch abort if the body exceeds the limit
+    // 'timeout' covers the whole download (node-fetch v2)
     let res = await App.vars.fetch(args.src, {
       method: `GET`,
       size: max_size,
+      timeout,
     })
 
     if (!res.ok) {
@@ -289,8 +300,7 @@ module.exports = (App) => {
       return
     }
 
-    let full_file = Buffer.from(new Uint8Array(await res.arrayBuffer()))
-    return full_file
+    return await res.buffer()
   }
 
   // Remove all metadata from a file while preserving orientation

@@ -1457,15 +1457,55 @@ App.load_first_media = (what) => {
 }
 
 // Load the last media
-App.load_last_media = (what) => {
+// lock: whether to lock the media (user actions), automatic changes shouldn't lock
+App.load_last_media = (what, lock = true) => {
   let items = App[`${what}_changed`]
 
   if (!items.length) {
+    if (!lock) {
+      App.clear_loaded_media(what)
+    }
+
     return
   }
 
   let item = items.at(-1)
-  App.load_media(item)
+
+  if (lock) {
+    App.load_media(item)
+  }
+  else {
+    App.change_media({type: what, item, force: true, play: false})
+  }
+}
+
+// Remove the displayed media (e.g. it was deleted and there's nothing else to show)
+App.clear_loaded_media = (what) => {
+  App[`loaded_${what}`] = {}
+
+  if (what === `image`) {
+    let frame = DOM.el(`#media_image_frame`)
+    frame.removeAttribute(`src`)
+    DOM.hide(frame)
+    DOM.hide(`#media_image_error`)
+    DOM.hide(`#media_image_loading`)
+  }
+  else if (what === `tv`) {
+    App.stop_tv()
+    App.hide_tv()
+    DOM.hide(`#media_tv_loading`)
+
+    let video = DOM.el(`#media_video_tv`)
+
+    if (video) {
+      video.removeAttribute(`src`)
+      video.load()
+    }
+  }
+
+  for (let el of DOM.els(`#media_${what} .media_info`)) {
+    el.innerHTML = ``
+  }
 }
 
 // Check if media is visible

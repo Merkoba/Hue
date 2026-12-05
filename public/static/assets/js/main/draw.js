@@ -447,6 +447,12 @@ App.draw_image_add_click = (x, y, dragging) => {
 App.upload_draw_image = (canvas = `#draw_image_area`, type = `drawing`, name = `drawing`) => {
   DOM.el(canvas).toBlob(
     (blob) => {
+      // toBlob gives null for empty or too large canvases
+      if (!blob) {
+        App.checkmsg(`The image could not be created`)
+        return
+      }
+
       blob.name = name + `.png`
 
       if (App.draw_image_target === `image`) {

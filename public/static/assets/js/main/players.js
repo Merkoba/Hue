@@ -13,8 +13,25 @@ App.load_youtube = async (what = ``) => {
   }
 
   App.youtube_loading = true
-  await App.load_script(`https://www.youtube.com/iframe_api`)
+
+  try {
+    await App.load_script(`https://www.youtube.com/iframe_api`)
+  }
+  catch (err) {
+    // Blocked or network error, allow a retry on the next request
+    App.youtube_loading = false
+    App.player_load_failed(`YouTube`)
+    return
+  }
+
   App.youtube_loaded = true
+}
+
+// A player script couldn't be loaded
+App.player_load_failed = (name) => {
+  DOM.hide(`#media_tv_loading`)
+  App.hide_media_info_loading(`tv`)
+  App.checkmsg(`The ${name} player could not be loaded`)
 }
 
 // Create tv YouTube player
@@ -97,7 +114,17 @@ App.start_twitch = async () => {
   }
 
   App.twitch_loading = true
-  await App.load_script(`https://player.twitch.tv/js/embed/v1.js`)
+
+  try {
+    await App.load_script(`https://player.twitch.tv/js/embed/v1.js`)
+  }
+  catch (err) {
+    // Blocked or network error, allow a retry on the next request
+    App.twitch_loading = false
+    App.player_load_failed(`Twitch`)
+    return
+  }
+
   App.twitch_loaded = true
 
   if (App.twitch_tv_player_requested) {

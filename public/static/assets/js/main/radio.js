@@ -461,13 +461,33 @@ App.start_audio_capture = async (seconds) => {
     return
   }
 
-  let stream = await navigator.mediaDevices.getUserMedia({
-    audio: true,
-    video: false,
-  })
+  let stream
+
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: false,
+    })
+  }
+  catch (err) {
+    App.checkmsg(`Microphone access is needed to record audio`)
+    return
+  }
 
   let recorded_chunks = []
-  App.audio_capture_recorder = new MediaRecorder(stream)
+  let mime = App.get_recorder_mime(`audio`)
+
+  try {
+    App.audio_capture_recorder = new MediaRecorder(stream, mime ? {mimeType: mime} : {})
+  }
+  catch (err) {
+    for (let track of stream.getTracks()) {
+      track.stop()
+    }
+
+    App.checkmsg(`Audio recording is not supported in this browser`)
+    return
+  }
 
   App.audio_capture_recorder.ondataavailable = (e) => {
     if (e.data.size > 0) {
@@ -480,11 +500,14 @@ App.start_audio_capture = async (seconds) => {
       track.stop()
     }
 
+    // MediaRecorder doesn't produce mp3, name the file after the real format
+    let info = App.get_recorder_file_info(App.audio_capture_recorder, `audio`)
+
     let blob = new Blob(recorded_chunks, {
-      type: `audio/mp3`,
+      type: info.type,
     })
 
-    blob.name = `capture.mp3`
+    blob.name = `capture.${info.extension}`
     App.upload_mode = `audio`
     App.show_tv_upload_comment(blob, `capture`)
     recorded_chunks = []
@@ -492,7 +515,7 @@ App.start_audio_capture = async (seconds) => {
 
   App.audio_capture_popup = App.show_action_popup({
     message: `Close this to stop capture`,
-    title: `Screen Capture`,
+    title: `Audio Capture`,
     on_x_button_click: () => {
       App.stop_audio_capture()
     },
@@ -508,8 +531,15 @@ App.start_audio_capture = async (seconds) => {
 // Stop audio capture
 App.stop_audio_capture = () => {
   clearTimeout(App.audio_capture_timeout)
-  App.audio_capture_popup.close()
-  App.audio_capture_recorder.stop()
+
+  if (App.audio_capture_popup) {
+    App.audio_capture_popup.close()
+  }
+
+  // stop() throws if the recorder is already inactive
+  if (App.audio_capture_recorder && (App.audio_capture_recorder.state !== `inactive`)) {
+    App.audio_capture_recorder.stop()
+  }
 }
 
 // Show audio capture options

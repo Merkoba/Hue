@@ -200,14 +200,9 @@ module.exports = (App) => {
         }
 
         // Make sure the download is really an image (the url only has an image extension)
-        if (extension !== `heic`) {
-          try {
-            App.i.image_dimensions(full_file)
-          }
-          catch (err) {
-            not_found()
-            return
-          }
+        if (!App.handler.is_valid_image(full_file, extension)) {
+          not_found()
+          return
         }
 
         let url = new URL(data.src)

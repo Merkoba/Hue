@@ -21,6 +21,11 @@ module.exports = (App) => {
       return
     }
 
+    if ((type === `image`) && !App.handler.is_valid_image(data.file, data.extension)) {
+      App.handler.user_emit(socket, `upload_error`, {})
+      return
+    }
+
     let file_name = App.handler.generate_media_file_name(data.extension)
     let container = App.i.path.join(App.vars.media_root, `room`, socket.hue.room_id, type)
 
@@ -48,6 +53,22 @@ module.exports = (App) => {
     catch (err) {
       App.logger.log_error(err)
       App.handler.user_emit(socket, `upload_error`, {})
+    }
+  }
+
+  // Check that a buffer really contains an image (names/extensions come from the client)
+  // heic isn't supported by the image-size library so it's let through
+  App.handler.is_valid_image = (buffer, extension) => {
+    if (extension === `heic`) {
+      return true
+    }
+
+    try {
+      let dims = App.i.image_dimensions(buffer)
+      return Boolean(dims && dims.width && dims.height)
+    }
+    catch (err) {
+      return false
     }
   }
 

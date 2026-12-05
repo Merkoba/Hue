@@ -474,10 +474,19 @@ App.apply_view_image_resolution = (image, src) => {
 
 // Take a screenshot
 App.take_screenshot = async () => {
-  let stream = await navigator.mediaDevices.getDisplayMedia({
-    audio: false,
-    video: {mediaSource: `screen`},
-  })
+  let stream
+
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      audio: false,
+      video: {mediaSource: `screen`},
+    })
+  }
+  catch (err) {
+    // The user cancelled the screen picker or it's not supported
+    App.loginfo(`Screenshot cancelled: ${err.message}`)
+    return
+  }
 
   let video = DOM.create(`video`)
   let canvas = DOM.create(`canvas`)
@@ -485,18 +494,29 @@ App.take_screenshot = async () => {
   video.srcObject = stream
 
   DOM.ev(video, `loadeddata`, async () => {
-    for (let track of stream.getTracks()) {
-      track.stop()
-    }
-
     let {videoWidth, videoHeight} = video
     canvas.width = videoWidth
     canvas.height = videoHeight
-    await video.play()
-    context.drawImage(video, 0, 0, videoWidth, videoHeight)
+
+    try {
+      await video.play()
+      context.drawImage(video, 0, 0, videoWidth, videoHeight)
+    }
+    finally {
+      // Stop after drawing, stopping before can produce a black frame
+      for (let track of stream.getTracks()) {
+        track.stop()
+      }
+    }
 
     canvas.toBlob(
       (blob) => {
+        // toBlob gives null for empty or too large canvases
+        if (!blob) {
+          App.checkmsg(`The image could not be created`)
+          return
+        }
+
         blob.name = `screenshot.jpg`
         App.show_image_upload_comment(blob, `screenshot`)
       },
@@ -519,6 +539,12 @@ App.make_random_image = (target) => {
 
   canvas.toBlob(
     (blob) => {
+      // toBlob gives null for empty or too large canvases
+      if (!blob) {
+        App.checkmsg(`The image could not be created`)
+        return
+      }
+
       blob.name = `random.png`
 
       if (target === `image`) {

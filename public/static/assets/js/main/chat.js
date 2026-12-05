@@ -1094,7 +1094,8 @@ App.process_remove_announcement = (message) => {
 
     if (loaded.id === id) {
       if (App.media_visible(what)) {
-        App.load_last_media(what)
+        // Don't lock, this wasn't a user choice
+        App.load_last_media(what, false)
       }
     }
   }
@@ -1768,8 +1769,10 @@ App.announce_log_cleared = (data) => {
 
   App.image_changed = []
   App.tv_changed = []
-  App.loaded_image = {}
-  App.loaded_tv = {}
+
+  // The server deleted the media files too
+  App.clear_loaded_media(`image`)
+  App.clear_loaded_media(`tv`)
 }
 
 // Setup delete messages
