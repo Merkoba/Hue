@@ -9,8 +9,26 @@ module.exports = (App) => {
   App.i.redis_client = App.i.redis.createClient()
   App.i.yaml = require(`yaml`)
 
-  App.i.redis_client.on(`connect`, e => {
+  // Track the connection state, redis is only a cache so the app works without it
+  App.i.redis_client.on(`ready`, () => {
     App.i.redis_client_ready = true
+  })
+
+  App.i.redis_client.on(`end`, () => {
+    App.i.redis_client_ready = false
+  })
+
+  App.i.redis_client.on(`reconnecting`, () => {
+    App.i.redis_client_ready = false
+  })
+
+  // Without an error listener a dropped connection would crash the process
+  App.i.redis_client.on(`error`, (err) => {
+    if (App.i.redis_client_ready) {
+      App.utilz.loginfo(`Redis error: ${err.message}`)
+    }
+
+    App.i.redis_client_ready = false
   })
 
   App.i.redis_client.connect().catch(e => App.utilz.loginfo(e))
@@ -119,14 +137,14 @@ module.exports = (App) => {
       return Promise.reject(new Error(`Invalid protocol`))
     }
 
-    // Literal IPs skip DNS lookup so check them here
-    let host = parsed.hostname.replace(/^\[|\]$/g, ``)
-
-    if (require(`net`).isIP(host) && App.vars.is_private_ip(host)) {
-      return Promise.reject(new Error(`Blocked private address`))
-    }
-
     if (App.sconfig.allow_private_fetch !== true) {
+      // Literal IPs skip DNS lookup so check them here
+      let host = parsed.hostname.replace(/^\[|\]$/g, ``)
+
+      if (require(`net`).isIP(host) && App.vars.is_private_ip(host)) {
+        return Promise.reject(new Error(`Blocked private address`))
+      }
+
       args.agent = (u) => u.protocol === `http:` ? http_agent : https_agent
     }
 

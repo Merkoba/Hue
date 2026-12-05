@@ -22,10 +22,14 @@ module.exports = (App) => {
       return
     }
 
-    let linkdata
+    if (!data.message.trim()) {
+      return
+    }
 
     // If it's an edit
     if (data.id) {
+      // Fetch link data first so the post is looked up after the wait
+      let linkdata = await App.handler.process_message_links(data.message)
       let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
 
       if (!info) {
@@ -38,10 +42,6 @@ module.exports = (App) => {
             return
           }
 
-          if (!linkdata) {
-            linkdata = await App.handler.process_message_links(data.message)
-          }
-
           post.message = data.message
           post.link_title = linkdata.title
           post.link_description = linkdata.description
@@ -52,15 +52,19 @@ module.exports = (App) => {
           return
         }
       }
+
+      // The post doesn't exist anymore, don't turn the edit into a new post
+      App.handler.user_emit(socket, `edit_failed`, {id: data.id})
+      return
+    }
+
+    let userinfo = await App.db_manager.get_user([`id`, socket.hue.user_id])
+
+    if (!userinfo) {
+      return
     }
 
     if (!App.handler.is_admin_or_op(socket)) {
-      let userinfo = await App.db_manager.get_user([`id`, socket.hue.user_id])
-
-      if (!userinfo) {
-        return
-      }
-
       let diff = Date.now() - userinfo.last_message_board_post_date
       let wait = App.sconfig.message_board_wait_delay * 60 * 1000
 
@@ -71,23 +75,21 @@ module.exports = (App) => {
       }
     }
 
-    if (!linkdata) {
-      linkdata = await App.handler.process_message_links(data.message)
-    }
+    // Set the date before waiting for link data, otherwise posts sent
+    // during the wait would all pass the cooldown check
+    userinfo.last_message_board_post_date = Date.now()
 
-    data.link_title = linkdata.title
-    data.link_description = linkdata.description
-    data.link_image = linkdata.image
-    data.link_url = linkdata.url
+    let linkdata = await App.handler.process_message_links(data.message)
 
-    let item = App.handler.push_message_board_post(socket, data)
+    let item = App.handler.push_message_board_post(socket, {
+      message: data.message,
+      link_title: linkdata.title,
+      link_description: linkdata.description,
+      link_image: linkdata.image,
+      link_url: linkdata.url,
+    })
+
     App.handler.room_emit(socket, `new_message_board_post`, item)
-
-    let userinfo = await App.db_manager.get_user([`id`, socket.hue.user_id])
-
-    if (userinfo) {
-      userinfo.last_message_board_post_date = Date.now()
-    }
   }
 
   // Pushes pushing room message board posts

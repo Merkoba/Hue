@@ -13,21 +13,36 @@ module.exports = (App) => {
       return {}
     }
 
-    if (App.i.redis_client_ready) {
-      let reply = await App.i.redis_client.HGETALL(`hue_link_${url}`)
+    let reply = await App.handler.get_cached_link(url)
 
-      if (Object.keys(reply).length) {
-        if (Date.now() - reply.date > App.sconfig.redis_max_link_age) {
-          return await App.handler.get_link_metadata(url)
+    if (reply && Object.keys(reply).length) {
+      if (Date.now() - parseInt(reply.date) <= App.sconfig.redis_max_link_age) {
+        return {
+          title: reply.title || ``,
+          description: reply.description || ``,
+          image: reply.image || ``,
+          url: reply.url || url,
         }
-
-        return reply
       }
-
-      return await App.handler.get_link_metadata(url)
     }
 
     return await App.handler.get_link_metadata(url)
+  }
+
+  // Get cached link data from redis
+  // Uses a short timeout so a slow or reconnecting redis can't stall chat messages
+  App.handler.get_cached_link = async (url) => {
+    if (!App.i.redis_client_ready) {
+      return
+    }
+
+    try {
+      let timeout = new Promise((resolve) => setTimeout(resolve, 1000))
+      return await Promise.race([App.i.redis_client.HGETALL(`hue_link_${url}`), timeout])
+    }
+    catch (err) {
+      return
+    }
   }
 
   // Tries to fetch a site's metadata
@@ -111,6 +126,12 @@ module.exports = (App) => {
         size: 5 * 1024 * 1024,
       })
 
+      // Error pages (404, 500, etc) shouldn't become previews, and aren't cached
+      if (!res.ok) {
+        App.finish_metadata(response, false)
+        return response
+      }
+
       let content_type = res.headers.get(`content-type`) || ``
 
       if (content_type && !content_type.includes(`html`)) {
@@ -139,28 +160,33 @@ module.exports = (App) => {
       }
 
       if (response.image) {
-        if (response.image[0] === `/`) {
-          let ourl = new URL(url)
+        // Resolve relative image urls against the page (handles /x, //x, and x)
+        try {
+          let image_url = new URL(response.image, res.url || url)
 
-          if (response.image[1] === `/`) {
-            response.image = `${ourl.protocol}${response.image}`
+          if ([`http:`, `https:`].includes(image_url.protocol)) {
+            response.image = image_url.href
           }
           else {
-            response.image = `${ourl.protocol}//${ourl.hostname}${response.image}`
+            response.image = ``
           }
+        }
+        catch (err) {
+          response.image = ``
         }
       }
 
       App.finish_metadata(response)
     }
     catch (err) {
-      App.finish_metadata(response)
+      // Don't cache failures (timeouts, network errors), they might work next time
+      App.finish_metadata(response, false)
     }
 
     return response
   }
 
-  App.finish_metadata = (response) => {
+  App.finish_metadata = (response, cache = true) => {
     let title_add_dots = response.title.length > App.sconfig.link_max_title_length
 
     if (title_add_dots) {
@@ -176,7 +202,7 @@ module.exports = (App) => {
         .trim() + `...`
     }
 
-    if (App.i.redis_client_ready) {
+    if (cache && App.i.redis_client_ready) {
       let obj = {
         title: response.title,
         description: response.description,
@@ -185,7 +211,9 @@ module.exports = (App) => {
         date: Date.now(),
       }
 
-      App.i.redis_client.HSET(`hue_link_${response.url}`, obj)
+      App.i.redis_client.HSET(`hue_link_${response.url}`, obj).catch(() => {
+        // Redis is only a cache
+      })
     }
   }
 }

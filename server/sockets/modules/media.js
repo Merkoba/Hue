@@ -17,6 +17,7 @@ module.exports = (App) => {
     let size = data.file.byteLength / 1024
 
     if ((size === 0) || (size > App.config[`max_${type}_size`])) {
+      App.handler.user_emit(socket, `upload_error`, {})
       return
     }
 
@@ -47,6 +48,29 @@ module.exports = (App) => {
     catch (err) {
       App.logger.log_error(err)
       App.handler.user_emit(socket, `upload_error`, {})
+    }
+  }
+
+  // Media changes in progress, by room and type
+  let media_locks = new Set()
+
+  // Run a media change while holding a per room lock
+  // Changes requested while another one is in progress get the cooldown message
+  App.handler.with_media_lock = async (socket, type, func) => {
+    let key = `${socket.hue.room_id}_${type}`
+
+    if (media_locks.has(key)) {
+      App.handler.user_emit(socket, `${type}_cooldown_wait`, {})
+      return
+    }
+
+    media_locks.add(key)
+
+    try {
+      await func()
+    }
+    finally {
+      media_locks.delete(key)
     }
   }
 

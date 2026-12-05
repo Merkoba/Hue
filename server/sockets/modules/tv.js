@@ -1,6 +1,13 @@
 module.exports = (App) => {
   // Handles tv source changes
+  // Only one change at a time per room (see change_image_source)
   App.handler.public.change_tv_source = async (socket, data) => {
+    return await App.handler.with_media_lock(socket, `tv`, async () => {
+      await App.handler.do_change_tv_source(socket, data)
+    })
+  }
+
+  App.handler.do_change_tv_source = async (socket, data) => {
     if (!App.handler.check_limited(socket)) {
       App.handler.add_spam(socket, App.vars.limited_spam)
       return
@@ -170,6 +177,7 @@ module.exports = (App) => {
       let is_media = App.utilz.is_video(data.src) || App.utilz.is_audio(data.src)
 
       if (!is_media) {
+        not_found()
         return
       }
 
@@ -194,6 +202,7 @@ module.exports = (App) => {
         })
 
         if (!full_file) {
+          not_found()
           return
         }
 
@@ -208,6 +217,7 @@ module.exports = (App) => {
       }
       catch (err) {
         App.logger.log_error(err)
+        not_found()
       }
     }
     else {

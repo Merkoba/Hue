@@ -321,6 +321,11 @@ module.exports = (App) => {
   App.handler.check_limited = (socket) => {
     let room = App.vars.rooms[socket.hue.room_id]
 
+    // The room might have been deleted
+    if (!room) {
+      return false
+    }
+
     if (room.limited) {
       if (!App.handler.is_admin_or_op(socket)) {
         return false

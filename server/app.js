@@ -9,6 +9,11 @@ module.exports = (db_manager, config, sconfig, utilz) => {
 
   let redisClient = redis.createClient({legacyMode: true})
 
+  // Without an error listener a dropped redis connection would crash the process
+  redisClient.on(`error`, (err) => {
+    utilz.loginfo(`Session redis error: ${err.message}`)
+  })
+
   // eslint-disable-next-line no-console
   redisClient.connect().catch(console.error)
 

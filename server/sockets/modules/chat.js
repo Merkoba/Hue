@@ -1,6 +1,41 @@
 module.exports = (App) => {
+  // Pending chat messages per user
+  // Messages wait for link previews (network), so they're processed in order per user,
+  // otherwise a message with a slow link would arrive after a later message
+  let chat_queues = {}
+  let max_chat_queue = 10
+
   // Handles chat messages
-  App.handler.public.sendchat = async (socket, data) => {
+  App.handler.public.sendchat = (socket, data) => {
+    let key = socket.hue.user_id
+    let queue = chat_queues[key]
+
+    if (!queue) {
+      queue = chat_queues[key] = {promise: Promise.resolve(), size: 0}
+    }
+
+    if (queue.size >= max_chat_queue) {
+      return
+    }
+
+    queue.size += 1
+
+    queue.promise = queue.promise
+      .then(() => App.handler.do_sendchat(socket, data))
+      .catch((err) => App.logger.log_error(err))
+      .finally(() => {
+        queue.size -= 1
+
+        if (queue.size === 0) {
+          delete chat_queues[key]
+        }
+      })
+
+    return queue.promise
+  }
+
+  // Process a chat message (new or edit)
+  App.handler.do_sendchat = async (socket, data) => {
     if (!App.handler.check_limited(socket)) {
       App.handler.add_spam(socket, App.vars.limited_spam)
       return
@@ -83,7 +118,11 @@ module.exports = (App) => {
       return
     }
 
-    let id, date, edited, username, linkdata, likes
+    let id, date, edited, username, likes
+
+    // Fetch link data first, so the edit below works on the current
+    // state of the log (it could change while waiting for the network)
+    let linkdata = await App.handler.process_message_links(data.message)
 
     if (data.edit_id) {
       let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
@@ -101,10 +140,6 @@ module.exports = (App) => {
         if (info.log_messages[i].data.id === data.edit_id) {
           if (info.log_messages[i].data.user_id !== socket.hue.user_id) {
             return
-          }
-
-          if (!linkdata) {
-            linkdata = await App.handler.process_message_links(data.message)
           }
 
           info.log_messages[i].data.edited = true
@@ -141,10 +176,6 @@ module.exports = (App) => {
       username = socket.hue.username
       edited = false
       likes = []
-    }
-
-    if (!linkdata) {
-      linkdata = await App.handler.process_message_links(data.message)
     }
 
     App.handler.room_emit(socket, `chat_message`, {
@@ -463,7 +494,9 @@ module.exports = (App) => {
       username: userinfo.username,
     })
 
-    App.handler.push_admin_log_message(socket, `deleted messages from "${userinfo.username}"`)
+    if (userinfo.id !== socket.hue.user_id) {
+      App.handler.push_admin_log_message(socket, `deleted messages from "${userinfo.username}"`)
+    }
   }
 
   // Like or Unlike a message
@@ -484,6 +517,11 @@ module.exports = (App) => {
 
     for (let i = 0; i < info.log_messages.length; i++) {
       if (info.log_messages[i].data.id === data.id) {
+        // Older messages might not have a likes list
+        if (!Array.isArray(info.log_messages[i].data.likes)) {
+          info.log_messages[i].data.likes = []
+        }
+
         if (info.log_messages[i].data.likes) {
           let included = info.log_messages[i].data.likes.some(x => x.user_id === socket.hue.user_id)
           let type

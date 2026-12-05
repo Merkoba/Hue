@@ -1,6 +1,14 @@
 module.exports = (App) => {
   // Handles image source changes
+  // Only one change at a time per room, the change can take a while (search, download)
+  // and the cooldown is only applied once it's done
   App.handler.public.change_image_source = async (socket, data) => {
+    return await App.handler.with_media_lock(socket, `image`, async () => {
+      await App.handler.do_change_image_source(socket, data)
+    })
+  }
+
+  App.handler.do_change_image_source = async (socket, data) => {
     if (!App.handler.check_limited(socket)) {
       App.handler.add_spam(socket, App.vars.limited_spam)
       return
@@ -91,7 +99,13 @@ module.exports = (App) => {
       }
     }
 
-    if (!App.utilz.is_url(data.src) && !data.src.startsWith(`/`)) {
+    // Local paths are not accepted (the client doesn't send them and they can't be downloaded)
+    if (data.src.startsWith(`/`)) {
+      not_found()
+      return
+    }
+
+    if (!App.utilz.is_url(data.src)) {
       if (!App.config.imgur_enabled) {
         return
       }
@@ -157,6 +171,7 @@ module.exports = (App) => {
       let extension = App.utilz.get_extension(data.src).toLowerCase()
 
       if (!extension || !App.utilz.is_image(data.src)) {
+        not_found()
         return
       }
 
@@ -180,7 +195,19 @@ module.exports = (App) => {
         })
 
         if (!full_file) {
+          not_found()
           return
+        }
+
+        // Make sure the download is really an image (the url only has an image extension)
+        if (extension !== `heic`) {
+          try {
+            App.i.image_dimensions(full_file)
+          }
+          catch (err) {
+            not_found()
+            return
+          }
         }
 
         let url = new URL(data.src)
@@ -194,6 +221,7 @@ module.exports = (App) => {
       }
       catch (err) {
         App.logger.log_error(err)
+        not_found()
       }
     }
   }
