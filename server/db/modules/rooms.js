@@ -34,8 +34,8 @@ module.exports = (manager, stuff) => {
       room.keys[data.user_id] = `admin`
     }
 
-    room.name = data.name !== undefined ? data.name : `No Name`
-    room.public = data.public
+    room.name = typeof data.name === `string` ? data.name : `No Name`
+    room.public = typeof data.public === `boolean` ? data.public : true
 
     try {
       return await manager.insert_one(`rooms`, room)
@@ -53,19 +53,25 @@ module.exports = (manager, stuff) => {
     let file_names = await stuff.i.fsp.readdir(path)
 
     for (let name of file_names) {
-      if (name.startsWith(`.`)) {
+      if (name.startsWith(`.`) || !manager.valid_id(name)) {
         continue
       }
 
       let fpath = manager.get_file_path(`rooms`, name)
       let obj
 
-      if (manager.path_in_cache(fpath)) {
-        obj = manager.cache[fpath].obj
+      try {
+        if (manager.path_in_cache(fpath)) {
+          obj = manager.cache[fpath].obj
+        }
+        else {
+          let text = await stuff.i.fsp.readFile(fpath, `utf8`)
+          obj = JSON.parse(text)
+        }
       }
-      else {
-        let text = await stuff.i.fsp.readFile(fpath, `utf8`)
-        obj = JSON.parse(text)
+      catch (err) {
+        // Skip unreadable or corrupt files instead of failing the whole list
+        continue
       }
 
       if (!obj.public) {

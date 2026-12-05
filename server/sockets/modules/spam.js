@@ -15,6 +15,7 @@ module.exports = (App) => {
   App.handler.anti_spam_timeout_action = () => {
     for (let key in App.handler.anti_spam_users) {
       let user = App.handler.anti_spam_users[key]
+
       if (user.banned) {
         if (Date.now() > user.banned_until) {
           user.banned = false
@@ -25,12 +26,18 @@ module.exports = (App) => {
       else if (user.level > 0) {
         user.level -= 1
       }
+
+      // Remove idle entries so the object doesn't grow forever
+      if (!user.banned && (user.level <= 0)) {
+        delete App.handler.anti_spam_users[key]
+      }
     }
 
     App.handler.anti_spam_timeout()
   }
 
   // Add spam points and check if user is banned
+  // Returns false if the user is (or just got) banned
   App.handler.add_spam = (socket, amount = 1) => {
     if (!App.handler.anti_spam_users[socket.hue.ip_address]) {
       App.handler.anti_spam_users[socket.hue.ip_address] = {
@@ -44,16 +51,17 @@ module.exports = (App) => {
 
     if (user.banned) {
       App.handler.anti_spam_kick(socket)
-      return `already_banned`
+      return false
     }
 
     user.level += amount
 
     if (user.level >= App.sconfig.anti_spam_max_limit) {
       App.handler.anti_spam_ban(socket)
+      return false
     }
 
-    return `ok`
+    return true
   }
 
   // Kick a user

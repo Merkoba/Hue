@@ -1,7 +1,7 @@
 module.exports = (App) => {
   // Changes usernames
   App.handler.public.change_username = async (socket, data) => {
-    if (data.username === undefined) {
+    if (typeof data.username !== `string`) {
       return
     }
 
@@ -49,7 +49,7 @@ module.exports = (App) => {
 
   // Changes passwords
   App.handler.public.change_password = async (socket, data) => {
-    if (data.password === undefined) {
+    if (typeof data.password !== `string`) {
       return
     }
 
@@ -75,6 +75,10 @@ module.exports = (App) => {
 
   // Handles bio changes
   App.handler.public.change_bio = async (socket, data) => {
+    if (typeof data.bio !== `string`) {
+      return
+    }
+
     if (data.bio.length > App.config.max_bio_length) {
       return
     }
@@ -94,6 +98,11 @@ module.exports = (App) => {
     await App.handler.modify_socket_properties(socket.hue.user_id, {bio: data.bio})
 
     let userinfo = await App.db_manager.get_user([`id`, socket.hue.user_id])
+
+    if (!userinfo) {
+      return
+    }
+
     userinfo.bio = socket.hue.bio
 
     App.handler.room_emit(socket, `bio_changed`, {
@@ -126,7 +135,21 @@ module.exports = (App) => {
     }
 
     let file_name = `profilepic.png`
-    let user_id = data.user_id || socket.hue.user_id
+    let user_id = socket.hue.user_id
+
+    // Superusers can change other users' profile pictures
+    if (data.user_id && (data.user_id !== socket.hue.user_id)) {
+      if (!socket.hue.superuser || !App.db_manager.valid_id(data.user_id)) {
+        return
+      }
+
+      if (!await App.db_manager.get_user([`id`, data.user_id])) {
+        return
+      }
+
+      user_id = data.user_id
+    }
+
     let container = App.i.path.join(App.vars.media_root, `user`, user_id)
 
     if (!App.i.fs.existsSync(container)) {
@@ -148,8 +171,14 @@ module.exports = (App) => {
 
   // Completes profile image changes
   App.handler.do_change_profilepic = async (socket, user_id) => {
-    let new_ver = (socket.hue.profilepic_version || 0) + 1
     let userinfo = await App.db_manager.get_user([`id`, user_id])
+
+    if (!userinfo) {
+      return
+    }
+
+    // Use the target user's version (it might not be the uploader)
+    let new_ver = (userinfo.profilepic_version || 0) + 1
     userinfo.profilepic_version = new_ver
 
     await App.handler.modify_socket_properties(

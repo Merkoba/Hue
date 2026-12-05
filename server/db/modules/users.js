@@ -64,7 +64,8 @@ module.exports = (manager, stuff) => {
 
       let dup = await manager.get_user([`username`, new_username])
 
-      if (dup) {
+      // Allow case-only changes of the user's own name
+      if (dup && (dup.id !== user.id)) {
         return false
       }
 
@@ -82,6 +83,11 @@ module.exports = (manager, stuff) => {
     try {
       let hash = await stuff.i.bcrypt.hash(password, stuff.sconfig.encryption_cost)
       let user = await manager.get_user([`id`, id])
+
+      if (!user) {
+        throw new Error(`User not found`)
+      }
+
       user.password = hash
       user.password_date = Date.now()
       return `ok`

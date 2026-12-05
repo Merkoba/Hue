@@ -1,4 +1,7 @@
 <%
+	// Values are serialized as JSON with '<' escaped so they can't break out of the script
+	const to_js = (v) => JSON.stringify(v).replace(/</g, `\\u003c`)
+
 	for (let key in config) {
 		let v = config[key]
 
@@ -7,14 +10,7 @@
 			continue
 		}
 
-		%>App.config.<%-key%> = <%
-
-		if (typeof v === "string") {
-			%>`<%-v%>`; <%
-		}
-		else {
-			%><%-JSON.stringify(v)%>; <%
-		}
+		%>App.config.<%-key%> = <%-to_js(v)%>; <%
 	}
 
 	for (let key in vars) {
@@ -25,13 +21,6 @@
 			continue
 		}
 
-		%>App.<%-key%> = <%
-
-		if (typeof v === "string") {
-			%>`<%-v%>`; <%
-		}
-		else {
-			%><%-JSON.stringify(v)%>; <%
-		}
+		%>App.<%-key%> = <%-to_js(v)%>; <%
 	}
 %>

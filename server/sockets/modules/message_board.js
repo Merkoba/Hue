@@ -1,7 +1,11 @@
 module.exports = (App) => {
   // Handles message board posting
   App.handler.public.message_board_post = async (socket, data) => {
-    if (!data.message) {
+    if ((typeof data.message !== `string`) || !data.message) {
+      return
+    }
+
+    if ((data.id !== undefined) && (typeof data.id !== `string`)) {
       return
     }
 
@@ -18,6 +22,10 @@ module.exports = (App) => {
     // If it's an edit
     if (data.id) {
       let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+      if (!info) {
+        return
+      }
 
       for (let post of info.message_board_posts) {
         if (post.id === data.id) {
@@ -44,6 +52,10 @@ module.exports = (App) => {
     if (!App.handler.is_admin_or_op(socket)) {
       let userinfo = await App.db_manager.get_user([`id`, socket.hue.user_id])
 
+      if (!userinfo) {
+        return
+      }
+
       let diff = Date.now() - userinfo.last_message_board_post_date
       let wait = App.sconfig.message_board_wait_delay * 60 * 1000
 
@@ -58,7 +70,7 @@ module.exports = (App) => {
       linkdata = await App.handler.process_message_links(data.message)
     }
 
-    data.link_title = linkdata.title,
+    data.link_title = linkdata.title
     data.link_description = linkdata.description
     data.link_image = linkdata.image
     data.link_url = linkdata.url
@@ -67,7 +79,10 @@ module.exports = (App) => {
     App.handler.room_emit(socket, `new_message_board_post`, item)
 
     let userinfo = await App.db_manager.get_user([`id`, socket.hue.user_id])
-    userinfo.last_message_board_post_date = Date.now()
+
+    if (userinfo) {
+      userinfo.last_message_board_post_date = Date.now()
+    }
   }
 
   // Pushes pushing room message board posts
@@ -193,6 +208,11 @@ module.exports = (App) => {
     }
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
+
     info.message_board_posts = []
 
     App.handler.room_emit(socket, `message_board_cleared`, {

@@ -113,11 +113,11 @@ module.exports = (App) => {
       },
     }
 
-    App.db_manager.push_item(`rooms`, socket.hue.room_id, `log_messages`, message)
+    App.db_manager.push_item(`rooms`, room_id, `log_messages`, message)
 
     // Remove left over files
     if (data.type === `upload`) {
-      let container = App.i.path.join(App.vars.media_root, `room`, socket.hue.room_id, type)
+      let container = App.i.path.join(App.vars.media_root, `room`, room_id, type)
 
       if (!App.i.fs.existsSync(container)) {
         return
@@ -146,8 +146,28 @@ module.exports = (App) => {
 
   // Edit the comment of a media change
   App.handler.public.edit_media_comment = async (socket, data) => {
+    if (!App.vars.media_types.includes(data.type)) {
+      return
+    }
+
+    if ((typeof data.id !== `string`) || !data.id) {
+      return
+    }
+
+    if (typeof data.comment !== `string`) {
+      return
+    }
+
+    if (data.comment.length > App.config.max_media_comment_length) {
+      return
+    }
+
     let edited = false
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
 
     for (let i = 0; i < info.log_messages.length; i++) {
       let message = info.log_messages[i]
@@ -208,6 +228,10 @@ module.exports = (App) => {
   // Get the last media object from the message log
   App.handler.get_last_media = async (room_id, type) => {
     let info = await App.db_manager.get_room([`id`, room_id])
+
+    if (!info) {
+      return
+    }
 
     for (let item of info.log_messages.slice(0).reverse()) {
       if (item.type === type) {

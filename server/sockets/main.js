@@ -62,7 +62,15 @@ module.exports = (App) => {
       }
 
       try {
+        if (!data || (typeof data !== `object`) || Array.isArray(data)) {
+          return
+        }
+
         let m = data.server_method_name
+
+        if (typeof m !== `string`) {
+          return
+        }
 
         if (!App.vars.dont_add_spam.includes(m)) {
           let spam_ans = App.handler.add_spam(socket)
@@ -76,15 +84,12 @@ module.exports = (App) => {
           return
         }
 
-        if (App.handler.public[m] === undefined) {
+        // Only own properties, so things like 'constructor' or '__proto__' can't be called
+        if (!Object.prototype.hasOwnProperty.call(App.handler.public, m)) {
           return
         }
 
-        if (m === undefined) {
-          return
-        }
-
-        if (!data || (typeof data !== `object`)) {
+        if (typeof App.handler.public[m] !== `function`) {
           return
         }
 

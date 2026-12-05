@@ -6,7 +6,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.message === undefined) {
+    if (typeof data.message !== `string`) {
       return
     }
 
@@ -53,6 +53,16 @@ module.exports = (App) => {
     let quote_user_id = data.quote_user_id || ``
     let quote_id = data.quote_id || ``
 
+    for (let q of [quote, quote_username, quote_user_id, quote_id]) {
+      if (typeof q !== `string`) {
+        return
+      }
+    }
+
+    if ((data.edit_id !== undefined) && (typeof data.edit_id !== `string`)) {
+      return
+    }
+
     if (quote.length > App.config.quote_max_length + 10) {
       return
     }
@@ -94,7 +104,7 @@ module.exports = (App) => {
 
           info.log_messages[i].data.edited = true
           info.log_messages[i].data.message = data.message
-          info.log_messages[i].data.link_title = linkdata.title,
+          info.log_messages[i].data.link_title = linkdata.title
           info.log_messages[i].data.link_description = linkdata.description
           info.log_messages[i].data.link_image = linkdata.image
           info.log_messages[i].data.link_url = linkdata.url
@@ -123,10 +133,6 @@ module.exports = (App) => {
       id = App.handler.generate_message_id()
       username = socket.hue.username
       edited = false
-      quote = data.quote
-      quote_username = data.quote_username
-      quote_user_id = data.quote_user_id
-      quote_id = data.quote_id
       likes = []
     }
 
@@ -189,7 +195,7 @@ module.exports = (App) => {
 
   // Deletes a message
   App.handler.public.delete_message = async (socket, data) => {
-    if (!data.id) {
+    if ((typeof data.id !== `string`) || !data.id) {
       return
     }
 
@@ -305,6 +311,11 @@ module.exports = (App) => {
     }
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
+
     info.log_messages = []
 
     App.handler.room_emit(socket, `log_cleared`, {
@@ -324,7 +335,7 @@ module.exports = (App) => {
       return
     }
 
-    if (!data.id) {
+    if ((typeof data.id !== `string`) || !data.id) {
       return
     }
 
@@ -363,7 +374,7 @@ module.exports = (App) => {
       return
     }
 
-    if (!data.id) {
+    if ((typeof data.id !== `string`) || !data.id) {
       return
     }
 
@@ -397,6 +408,10 @@ module.exports = (App) => {
 
   // Delete all messages from a specific user
   App.handler.public.delete_messages_from_user = async (socket, data) => {
+    if ((typeof data.user_id !== `string`) || !data.user_id) {
+      return
+    }
+
     if (!App.handler.is_admin_or_op(socket)) {
       if (data.user_id !== socket.hue.user_id) {
         App.handler.anti_spam_ban(socket)
@@ -416,6 +431,16 @@ module.exports = (App) => {
       return
     }
 
+    // Same role hierarchy as single message deletion
+    if ((userinfo.id !== socket.hue.user_id) && !socket.hue.superuser) {
+      let current_role = info.keys[userinfo.id] || App.vars.default_role
+
+      if ((current_role === `admin`) || ((current_role === `op`) && (socket.hue.role !== `admin`))) {
+        App.handler.user_emit(socket, `forbidden_user`, {})
+        return
+      }
+    }
+
     let new_messages = []
 
     for (let message of info.log_messages) {
@@ -431,12 +456,12 @@ module.exports = (App) => {
       username: userinfo.username,
     })
 
-    App.handler.push_admin_log_message(socket, `deleted messages from "${userinfo.username}`)
+    App.handler.push_admin_log_message(socket, `deleted messages from "${userinfo.username}"`)
   }
 
   // Like or Unlike a message
   App.handler.public.like_message = async (socket, data) => {
-    if (!data.id) {
+    if ((typeof data.id !== `string`) || !data.id) {
       return
     }
 
@@ -445,6 +470,10 @@ module.exports = (App) => {
     }
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
 
     for (let i = 0; i < info.log_messages.length; i++) {
       if (info.log_messages[i].data.id === data.id) {

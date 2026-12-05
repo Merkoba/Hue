@@ -1,6 +1,10 @@
 module.exports = (App) => {
   // Handles whispers
   App.handler.public.whisper = async (socket, data) => {
+    if ((data.type !== `user`) && (data.type !== `system_broadcast`)) {
+      return
+    }
+
     if (data.type === `system_broadcast`) {
       if (!socket.hue.superuser) {
         App.handler.anti_spam_ban(socket)
@@ -9,7 +13,7 @@ module.exports = (App) => {
     }
 
     if (data.type === `user`) {
-      if (!data.usernames || (data.usernames.length === 0)) {
+      if (!Array.isArray(data.usernames) || (data.usernames.length === 0)) {
         return
       }
 
@@ -19,6 +23,7 @@ module.exports = (App) => {
 
       for (let username of data.usernames) {
         if (
+          (typeof username !== `string`) ||
           !username.length ||
           (username.length > App.config.max_max_username_length)
         ) {
@@ -27,7 +32,7 @@ module.exports = (App) => {
       }
     }
 
-    if (data.message === undefined) {
+    if (typeof data.message !== `string`) {
       return
     }
 
@@ -74,8 +79,12 @@ module.exports = (App) => {
         }
       }
 
-      data.users = users
-      App.handler.user_emit(socket, `whisper_sent`, data)
+      App.handler.user_emit(socket, `whisper_sent`, {
+        type: data.type,
+        usernames: data.usernames,
+        message: data.message,
+        users,
+      })
     }
     else if (data.type === `system_broadcast`) {
       App.handler.system_emit(socket, `system_broadcast`, {

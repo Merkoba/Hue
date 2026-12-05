@@ -1,11 +1,7 @@
 module.exports = (App) => {
   // Handles tv source changes
   App.handler.public.change_tv_source = async (socket, data) => {
-    if (data.src === undefined) {
-      return
-    }
-
-    if (data.src.length === 0) {
+    if ((typeof data.src !== `string`) || (data.src.length === 0)) {
       return
     }
 
@@ -13,10 +9,18 @@ module.exports = (App) => {
       return
     }
 
+    if ((data.query !== undefined) && (typeof data.query !== `string`)) {
+      return
+    }
+
     if (data.query) {
       if (data.query.length > App.config.safe_limit_1) {
         return
       }
+    }
+
+    if ((data.comment !== undefined) && (typeof data.comment !== `string`)) {
+      return
     }
 
     if (data.comment) {
@@ -158,7 +162,7 @@ module.exports = (App) => {
         return
       }
 
-      let is_media = App.utilz.is_video(data.src) || App.utilz.is_audo(data.src)
+      let is_media = App.utilz.is_video(data.src) || App.utilz.is_audio(data.src)
 
       if (!is_media) {
         return
@@ -169,7 +173,7 @@ module.exports = (App) => {
           let obj = {}
 
           obj.src = data.src
-          obj.username = socket.hue_username
+          obj.username = socket.hue.username
           obj.size = 0
           obj.type = `video`
           obj.title = ``
@@ -226,7 +230,7 @@ module.exports = (App) => {
             data.type = `youtube`
             data.query = data.src
             data.src = `https://www.youtube.com/watch?v=${item.id.videoId}`
-            data.title = json.items[0].snippet.title
+            data.title = (item.snippet && item.snippet.title) || ``
             await App.handler.do_change_media(socket, data, `tv`)
             return
           }
@@ -245,7 +249,7 @@ module.exports = (App) => {
 
   // Receives a request to ask another user for their tv video progress
   App.handler.public.sync_tv = async (socket, data) => {
-    if (!data.username) {
+    if ((typeof data.username !== `string`) || !data.username) {
       return
     }
 
@@ -280,7 +284,7 @@ module.exports = (App) => {
 
   // If a user responds this sends the progress to another user
   App.handler.public.report_tv_progress = async (socket, data) => {
-    if (!data.requester || !data.progress) {
+    if ((typeof data.requester !== `string`) || !data.progress) {
       return
     }
 

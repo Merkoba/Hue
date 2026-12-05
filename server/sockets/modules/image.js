@@ -1,11 +1,7 @@
 module.exports = (App) => {
   // Handles image source changes
   App.handler.public.change_image_source = async (socket, data) => {
-    if (data.src === undefined) {
-      return
-    }
-
-    if (data.src.length === 0) {
+    if ((typeof data.src !== `string`) || (data.src.length === 0)) {
       return
     }
 
@@ -13,10 +9,18 @@ module.exports = (App) => {
       return
     }
 
+    if ((data.query !== undefined) && (typeof data.query !== `string`)) {
+      return
+    }
+
     if (data.query) {
       if (data.query.length > App.config.safe_limit_1) {
         return
       }
+    }
+
+    if ((data.comment !== undefined) && (typeof data.comment !== `string`)) {
+      return
     }
 
     if (data.comment) {
@@ -106,7 +110,7 @@ module.exports = (App) => {
 
         for (let item of json.data) {
           if (item) {
-            if (item.type) {
+            if (typeof item.type === `string`) {
               if (item.type.startsWith(`image`)) {
                 let obj = {}
                 obj.query = data.src
@@ -122,7 +126,7 @@ module.exports = (App) => {
             }
             else if (item.images) {
               for (let img of item.images) {
-                if (img.type.startsWith(`image`)) {
+                if (img && (typeof img.type === `string`) && img.type.startsWith(`image`)) {
                   let obj = {}
                   obj.query = data.src
                   obj.src = img.link
@@ -156,7 +160,7 @@ module.exports = (App) => {
           let obj = {}
 
           obj.src = data.src
-          obj.username = socket.hue_username
+          obj.username = socket.hue.username
           obj.size = 0
           obj.type = `link`
           obj.comment = data.comment

@@ -5,7 +5,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.message === undefined) {
+    if ((typeof data.message !== `string`) || !data.message) {
       return
     }
 

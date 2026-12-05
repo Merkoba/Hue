@@ -187,10 +187,35 @@ module.exports = (db_manager, config, sconfig, utilz) => {
     }, view_check_delay)
   }
 
+  // Get a query/body value as a string
+  function str(value) {
+    return typeof value === `string` ? value : ``
+  }
+
+  // Only allow local redirects (prevents open redirects like //evil.com)
+  function safe_redirect_path(url) {
+    url = str(url)
+
+    if (!url.startsWith(`/`) || url.startsWith(`//`) || url.startsWith(`/\\`)) {
+      return `/`
+    }
+
+    if (url.startsWith(`/login`)) {
+      return `/`
+    }
+
+    return url
+  }
+
+  // End a request that has invalid input
+  function bad_request(res) {
+    res.status(400).send(`Bad Request`)
+  }
+
   // Checks if a URL length exceeds the limits
   function check_url(req, res, next) {
     if (req.originalUrl.length > config.max_url_length) {
-      return
+      return res.status(414).send(`URI Too Long`)
     }
 
     if (req.params.id !== undefined) {
@@ -230,16 +255,19 @@ module.exports = (db_manager, config, sconfig, utilz) => {
             },
             sconfig.jwt_secret,
             (err, token) => {
-              if (!err) {
-                req.jwt_token = token
-                next()
+              if (err) {
+                return next(err)
               }
+
+              req.jwt_token = token
+              next()
             },
           )
         }
       }
       catch (err) {
         console.error(err)
+        next(err)
       }
     }
   }
@@ -248,14 +276,13 @@ module.exports = (db_manager, config, sconfig, utilz) => {
   router.get(`/login`, check_url, (req, res, next) => {
     let c = {}
     c.vars = {}
-    c.vars.fromurl = req.query.fromurl || ``
-    c.vars.form_username = decodeURIComponent(req.query.form_username)
-    c.vars.message = decodeURIComponent(req.query.message)
+    c.vars.fromurl = str(req.query.fromurl)
+    c.vars.form_username = str(req.query.form_username)
+    c.vars.message = str(req.query.message)
     c.vars.max_max_username_length = config.max_max_username_length
     c.vars.max_max_password_length = config.max_max_password_length
     c.vars.login_title = sconfig.login_title
     c.vars.recaptcha_enabled = sconfig.recaptcha_enabled
-    c.vars.form_username = decodeURIComponent(req.query.form_username)
     c.vars.default_title = config.default_title
 
     if (sconfig.recaptcha_enabled) {
@@ -270,15 +297,19 @@ module.exports = (db_manager, config, sconfig, utilz) => {
     let username = req.body.username
     let password = req.body.password
 
+    if ((typeof username !== `string`) || (typeof password !== `string`)) {
+      return bad_request(res)
+    }
+
     if ((username.length === 0) || (username.length > config.max_max_username_length)) {
-      return
+      return bad_request(res)
     }
 
     if (
       (password.length === 0) ||
       (password.length > config.max_max_password_length)
     ) {
-      return
+      return bad_request(res)
     }
 
     if (sconfig.recaptcha_enabled) {
@@ -295,21 +326,22 @@ module.exports = (db_manager, config, sconfig, utilz) => {
   async function do_login(req, res, next) {
     let username = req.body.username
     let password = req.body.password
-    let fromurl = decodeURIComponent(req.body.fromurl)
+    let fromurl = safe_redirect_path(req.body.fromurl)
 
     try {
       let ans = await db_manager.check_password(username, password, {password_date: true})
 
       if (ans.valid) {
-        req.session.user_id = ans.user.id
-        req.session.password_date = ans.user.password_date
+        // Regenerate the session to prevent session fixation
+        req.session.regenerate((err) => {
+          if (err) {
+            return next(err)
+          }
 
-        if ((fromurl === undefined) || (fromurl === ``) || (fromurl === `/login`)) {
-          res.redirect(`/`)
-        }
-        else {
+          req.session.user_id = ans.user.id
+          req.session.password_date = ans.user.password_date
           res.redirect(fromurl)
-        }
+        })
       }
       else {
         req.session.destroy(() => {})
@@ -320,6 +352,7 @@ module.exports = (db_manager, config, sconfig, utilz) => {
     }
     catch (err) {
       console.error(err)
+      next(err)
     }
   }
 
@@ -329,13 +362,13 @@ module.exports = (db_manager, config, sconfig, utilz) => {
 
     c.vars = {}
 
-    c.vars.message = decodeURIComponent(req.query.message)
+    c.vars.message = str(req.query.message)
     c.vars.max_username_length = config.max_username_length
     c.vars.min_password_length = config.min_password_length
     c.vars.max_password_length = config.max_password_length
     c.vars.register_title = sconfig.register_title
     c.vars.recaptcha_enabled = sconfig.recaptcha_enabled
-    c.vars.form_username = decodeURIComponent(req.query.form_username)
+    c.vars.form_username = str(req.query.form_username)
     c.vars.use_register_code = sconfig.use_register_code
     c.vars.default_title = config.default_title
 
@@ -361,17 +394,23 @@ module.exports = (db_manager, config, sconfig, utilz) => {
   // Check captcha and run a callback
   async function check_captcha(req, res, callback) {
     let captcha_res = req.body[`g-recaptcha-response`]
-    let remote_ip = req.headers[`x-forwarded-for`] || req.connection.remoteAddress
 
-    if ([undefined, null, ``].includes(captcha_res)) {
-      return
+    // req.ip respects the 'trust proxy' setting
+    let remote_ip = req.ip
+
+    if ((typeof captcha_res !== `string`) || !captcha_res) {
+      let m = encodeURIComponent(`There was a problem verifying you're not a robot`)
+      return res.redirect(`/message?message=${m}`)
     }
 
     console.info(`Fetching Recaptcha...`)
 
     try {
-      let k = sconfig.recaptcha_secret_key
-      let body = `secret=${k}&response=${captcha_res}&remoteip=${remote_ip}`
+      let body = new URLSearchParams({
+        secret: sconfig.recaptcha_secret_key,
+        response: captcha_res,
+        remoteip: remote_ip || ``,
+      }).toString()
 
       let ans = await fetch(`https://www.google.com/recaptcha/api/siteverify`, {
         method: `POST`,
@@ -410,9 +449,13 @@ module.exports = (db_manager, config, sconfig, utilz) => {
 
   // Complete registration
   async function do_register(req, res, next) {
+    if ((typeof req.body.username !== `string`) || (typeof req.body.password !== `string`)) {
+      return bad_request(res)
+    }
+
     let username = req.body.username.trim()
     let password = req.body.password.trim()
-    let code = req.body.code
+    let code = str(req.body.code)
     let ok = false
 
     let uname = username.toLowerCase()
@@ -423,11 +466,11 @@ module.exports = (db_manager, config, sconfig, utilz) => {
     }
 
     if ((username.length === 0) || (username.length > config.max_username_length)) {
-      return
+      return bad_request(res)
     }
 
     if (username !== utilz.clean_username(username)) {
-      return
+      return bad_request(res)
     }
 
     if (
@@ -435,22 +478,22 @@ module.exports = (db_manager, config, sconfig, utilz) => {
       (password.length < config.min_password_length) ||
       (password.length > config.max_password_length)
     ) {
-      return
+      return bad_request(res)
     }
 
     let passw = password.toLowerCase()
 
     // Avoid cases like admin:admin
     if (uname === passw) {
-      return
+      return bad_request(res)
     }
 
     if (view.banned_passwords.includes(passw)) {
-      return
+      return bad_request(res)
     }
 
     if (sconfig.use_register_code) {
-      if (code === sconfig.register_code) {
+      if (code && (code === sconfig.register_code)) {
         ok = true
       }
     }
@@ -468,7 +511,7 @@ module.exports = (db_manager, config, sconfig, utilz) => {
         try {
           let codes = JSON.parse(fs.readFileSync(codes_path, `utf8`))
 
-          if (codes.includes(code)) {
+          if (code && Array.isArray(codes) && codes.includes(code)) {
             ok = true
             codes = codes.filter((x) => x !== code)
             fs.writeFileSync(codes_path, JSON.stringify(codes), `utf8`)
@@ -476,13 +519,13 @@ module.exports = (db_manager, config, sconfig, utilz) => {
         }
         catch (err) {
           console.error(err)
-          return
+          return bad_request(res)
         }
       }
     }
 
     if (!ok) {
-      return
+      return bad_request(res)
     }
 
     try {
@@ -498,6 +541,7 @@ module.exports = (db_manager, config, sconfig, utilz) => {
     }
     catch (err) {
       console.error(err)
+      next(err)
     }
   }
 
@@ -505,7 +549,7 @@ module.exports = (db_manager, config, sconfig, utilz) => {
   router.get(`/message`, check_url, (req, res, next) => {
     let c = {}
     c.vars = {}
-    c.vars.message2 = decodeURIComponent(req.query.message)
+    c.vars.message2 = str(req.query.message)
     res.render(`message`, c)
   })
 
@@ -516,12 +560,23 @@ module.exports = (db_manager, config, sconfig, utilz) => {
   })
 
   // Enter root
+  // Render the main page
+  // A new object is used per request so concurrent requests don't share vars
+  function render_main(req, res, room_id) {
+    let c = {...view}
+
+    c.vars = {
+      room_id,
+      user_id: req.session.user_id,
+      jwt_token: req.jwt_token,
+      default_title: config.default_title,
+    }
+
+    res.render(`main/main`, c)
+  }
+
   router.get(`/`, [check_url, require_login], (req, res, next) => {
-    view.vars.room_id = config.main_room_id
-    view.vars.user_id = req.session.user_id
-    view.vars.jwt_token = req.jwt_token
-    view.vars.default_title = config.default_title
-    res.render(`main/main`, view)
+    render_main(req, res, config.main_room_id)
   })
 
   // Enter a room
@@ -530,11 +585,7 @@ module.exports = (db_manager, config, sconfig, utilz) => {
     res,
     next,
   ) => {
-    view.vars.room_id = req.params.id.substr(0, sconfig.max_room_id_length)
-    view.vars.user_id = req.session.user_id
-    view.vars.jwt_token = req.jwt_token
-    view.vars.default_title = config.default_title
-    res.render(`main/main`, view)
+    render_main(req, res, req.params.id.substr(0, sconfig.max_room_id_length))
   })
 
   return router

@@ -5,7 +5,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.topic === undefined) {
+    if (typeof data.topic !== `string`) {
       return
     }
 
@@ -22,6 +22,10 @@ module.exports = (App) => {
     }
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
 
     if (info.topic === data.topic) {
       return
@@ -44,6 +48,10 @@ module.exports = (App) => {
       return
     }
 
+    if (typeof data.name !== `string`) {
+      return
+    }
+
     if (
       (data.name.length === 0) ||
       (data.name.length > App.config.max_room_name_length)
@@ -56,6 +64,10 @@ module.exports = (App) => {
     }
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
 
     if (info.name !== data.name) {
       info.name = data.name
@@ -87,7 +99,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.color === undefined) {
+    if (typeof data.color !== `string`) {
       return
     }
 
@@ -115,7 +127,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.color === undefined) {
+    if (typeof data.color !== `string`) {
       return
     }
 
@@ -180,7 +192,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.src === undefined) {
+    if (typeof data.src !== `string`) {
       return
     }
 

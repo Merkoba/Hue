@@ -1,12 +1,12 @@
 module.exports = (App) => {
   // Superuser change role
-  App.handler.public.annex = (socket, data) => {
+  App.handler.public.annex = async (socket, data) => {
     if (!socket.hue.superuser) {
       App.handler.anti_spam_ban(socket)
       return
     }
 
-    App.handler.public.change_role(socket, data)
+    await App.handler.public.change_role(socket, data)
   }
 
   // Handles role changes
@@ -17,11 +17,7 @@ module.exports = (App) => {
       }
     }
 
-    if (data.username === undefined) {
-      return
-    }
-
-    if (data.username.length === 0) {
+    if ((typeof data.username !== `string`) || (data.username.length === 0)) {
       return
     }
 
@@ -33,11 +29,21 @@ module.exports = (App) => {
       return
     }
 
+    // Only admins can make other admins
+    if (!socket.hue.superuser && (data.role === `admin`) && !App.handler.is_admin(socket)) {
+      App.handler.user_emit(socket, `forbidden_user`, {})
+      return
+    }
+
     if (!socket.hue.superuser && (socket.hue.username === data.username)) {
       return
     }
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
 
     let userinfo = await App.db_manager.get_user([`username`, data.username])
 
@@ -92,6 +98,9 @@ module.exports = (App) => {
 
     info.keys[id] = data.role
 
+    // Nested change, trigger a write
+    info.modified = Date.now()
+
     App.handler.room_emit(socket, `user_role_changed`, {
       username1: socket.hue.username,
       username2: userinfo.username,
@@ -107,11 +116,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.username === undefined) {
-      return
-    }
-
-    if (data.username.length === 0) {
+    if ((typeof data.username !== `string`) || (data.username.length === 0)) {
       return
     }
 
@@ -162,11 +167,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.username === undefined) {
-      return
-    }
-
-    if (data.username.length === 0) {
+    if ((typeof data.username !== `string`) || (data.username.length === 0)) {
       return
     }
 
@@ -177,6 +178,10 @@ module.exports = (App) => {
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
     let userinfo = await App.db_manager.get_user([`username`, data.username])
 
+    if (!info) {
+      return
+    }
+
     if (!userinfo) {
       App.handler.user_emit(socket, `user_not_found`, {})
       return
@@ -184,6 +189,11 @@ module.exports = (App) => {
 
     let id = userinfo.id
     let current_role = info.keys[id] || App.vars.default_role
+
+    if (!socket.hue.superuser && App.sconfig.superuser_usernames.includes(userinfo.username)) {
+      App.handler.user_emit(socket, `forbidden_user`, {})
+      return
+    }
 
     if (
       ((current_role === `admin`) || (current_role === `op`)) &&
@@ -223,6 +233,9 @@ module.exports = (App) => {
 
     info.bans.push(id)
     delete info.keys[id]
+
+    // Nested change, trigger a write
+    info.modified = Date.now()
   }
 
   // Handles user unbans
@@ -231,11 +244,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.username === undefined) {
-      return
-    }
-
-    if (data.username.length === 0) {
+    if ((typeof data.username !== `string`) || (data.username.length === 0)) {
       return
     }
 
@@ -245,6 +254,10 @@ module.exports = (App) => {
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
     let userinfo = await App.db_manager.get_user([`username`, data.username])
+
+    if (!info) {
+      return
+    }
 
     if (!userinfo) {
       App.handler.user_emit(socket, `user_not_found`, {})
@@ -265,6 +278,9 @@ module.exports = (App) => {
         break
       }
     }
+
+    // Nested change, trigger a write
+    info.modified = Date.now()
 
     App.handler.room_emit(socket, `user_unbanned`, {
       username1: socket.hue.username,
@@ -384,6 +400,11 @@ module.exports = (App) => {
 
   // Clear admin activity
   App.handler.public.clear_admin_activity = async (socket, data) => {
+    if (!App.handler.is_admin(socket)) {
+      App.handler.anti_spam_ban(socket)
+      return
+    }
+
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
     info.admin_log_messages = []
     App.handler.room_emit(socket, `admin_activity_cleared`, {})
@@ -454,6 +475,10 @@ module.exports = (App) => {
       return
     }
 
+    if ((typeof data.original !== `string`) || (typeof data.new !== `string`)) {
+      return
+    }
+
     if (!data.original || !data.new) {
       return
     }
@@ -510,6 +535,17 @@ module.exports = (App) => {
       return
     }
 
+    if ((typeof data.username !== `string`) || (typeof data.password !== `string`)) {
+      return
+    }
+
+    if (
+      (data.password.length < App.config.min_password_length) ||
+      (data.password.length > App.config.max_password_length)
+    ) {
+      return
+    }
+
     let userinfo = await App.db_manager.get_user([`username`, data.username])
 
     if (!userinfo) {
@@ -517,7 +553,7 @@ module.exports = (App) => {
       return
     }
 
-    App.db_manager.change_user_password(userinfo.id, data.password)
+    await App.db_manager.change_user_password(userinfo.id, data.password)
     App.handler.user_emit(socket, `done`, {})
   }
 }

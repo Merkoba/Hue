@@ -34,6 +34,7 @@ module.exports = (App) => {
     }
     catch (err) {
       App.logger.log_error(err)
+      return []
     }
   }
 
@@ -43,8 +44,15 @@ module.exports = (App) => {
       let clients = []
       let sockets = await App.handler.get_room_sockets(room_id)
 
+      if (typeof username !== `string`) {
+        return clients
+      }
+
+      let lower = username.toLowerCase()
+
       for (let socc of sockets) {
-        if (socc.hue.username.toLowerCase() === username.toLowerCase()) {
+        if (socc.hue && (typeof socc.hue.username === `string`) &&
+          (socc.hue.username.toLowerCase() === lower)) {
           clients.push(socc)
         }
       }
@@ -53,6 +61,7 @@ module.exports = (App) => {
     }
     catch (err) {
       App.logger.log_error(err)
+      return []
     }
   }
 
@@ -88,8 +97,8 @@ module.exports = (App) => {
       }
 
       for (let room_id of rooms) {
-        num += await App.handler.get_user_sockets_per_room(room_id, socket.hue.user_id)
-          .length
+        let sockets = await App.handler.get_user_sockets_per_room(room_id, socket.hue.user_id)
+        num += sockets.length
       }
 
       if (num > App.sconfig.max_sockets_per_user) {
@@ -132,6 +141,10 @@ module.exports = (App) => {
 
   // Sends a pong response
   App.handler.public.ping_server = (socket, data) => {
+    if (typeof data.date !== `number`) {
+      return
+    }
+
     App.handler.user_emit(socket, `pong_received`, {date: data.date})
   }
 

@@ -1,4 +1,7 @@
-<% 
+<%
+	// Values are serialized as JSON with '<' escaped so they can't break out of the script
+	const to_js = (v) => JSON.stringify(v).replace(/</g, `\\u003c`)
+
 	for(let key in vars) {
 		let v = vars[key]
 
@@ -6,14 +9,6 @@
 			continue
 		}
 
-		%>var <%-key%> = <%
-
-		if(typeof v === "string") {
-			%>`<%-v%>`; <% 
-		}
-
-		else {
-			%><%-JSON.stringify(v)%>; <%
-		}
+		%>var <%-key%> = <%-to_js(v)%>; <%
 	}
 %>

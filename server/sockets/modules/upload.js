@@ -17,6 +17,16 @@ module.exports = (App) => {
       return
     }
 
+    if ((typeof data.name !== `string`) || (typeof data.action !== `string`)) {
+      App.handler.add_spam(socket)
+      return
+    }
+
+    if ((typeof data.date !== `number`) && (typeof data.date !== `string`)) {
+      App.handler.add_spam(socket)
+      return
+    }
+
     let key = `${socket.hue.user_id}_${data.date}`
     let file = App.vars.files[key]
 
@@ -27,15 +37,52 @@ module.exports = (App) => {
         return
       }
 
-      let ext = data.name.split(`.`).pop(-1).toLowerCase()
+      // Max size in KB for each kind of upload
+      let max_sizes = {
+        image_upload: App.config.max_image_size,
+        background_upload: App.config.max_image_size,
+        profilepic_upload: App.config.max_profilepic_size,
+        audioclip_upload: App.config.max_audioclip_size,
+        tv_upload: App.config.max_tv_size,
+      }
 
-      if (data.action.includes(`image`)) {
-        if (data.action === `profilepic_upload`) {
-          if (ext !== `png`) {
+      if (max_sizes[data.action] === undefined) {
+        return
+      }
+
+      if ((typeof data.size !== `number`) || !(data.size > 0) ||
+        ((data.size / 1024) > max_sizes[data.action])) {
+        return
+      }
+
+      if (data.action === `background_upload`) {
+        if (!App.handler.is_admin_or_op(socket)) {
+          return
+        }
+      }
+
+      if (data.action === `profilepic_upload`) {
+        // Only superusers can change another user's profile picture
+        if ((data.user_id !== undefined) && (data.user_id !== socket.hue.user_id)) {
+          if (!socket.hue.superuser) {
+            return
+          }
+
+          if ((typeof data.user_id !== `string`) || !App.db_manager.valid_id(data.user_id)) {
             return
           }
         }
-        else if (!App.utilz.is_image(data.name)) {
+      }
+
+      let ext = data.name.split(`.`).pop().toLowerCase()
+
+      if ((data.action === `image_upload`) || (data.action === `background_upload`)) {
+        if (!App.utilz.is_image(data.name)) {
+          return
+        }
+      }
+      else if (data.action === `profilepic_upload`) {
+        if (ext !== `png`) {
           return
         }
       }
@@ -50,25 +97,52 @@ module.exports = (App) => {
         }
       }
 
+      if (!/^\w+$/.test(ext)) {
+        return
+      }
+
       if (data.name.length > App.config.safe_limit_4) {
         return
       }
 
-      if (data.comment) {
+      if (data.comment !== undefined) {
+        if (typeof data.comment !== `string`) {
+          return
+        }
+
         if (data.comment.length > App.config.max_media_comment_length) {
           return
         }
       }
 
-      data.extension = ext
-      App.vars.files[key] = {...App.vars.files_struct, ...data}
+      // Only copy known fields, the rest of the payload is ignored
+      App.vars.files[key] = {
+        ...App.vars.files_struct,
+        action: data.action,
+        name: data.name,
+        size: data.size,
+        date: data.date,
+        comment: data.comment || ``,
+        user_id: data.action === `profilepic_upload` ? data.user_id : undefined,
+        extension: ext,
+        max_size: max_sizes[data.action],
+        data: [],
+        spam_charge: 0,
+        updated: Date.now(),
+      }
+
       file = App.vars.files[key]
-      file.data = []
-      file.spam_charge = 0
     }
 
     if (file.cancelled) {
       delete App.vars.files[key]
+      return
+    }
+
+    if (!Buffer.isBuffer(data.data) && !(data.data instanceof ArrayBuffer) &&
+      !ArrayBuffer.isView(data.data)) {
+      delete App.vars.files[key]
+      App.handler.add_spam(socket)
       return
     }
 
@@ -79,26 +153,9 @@ module.exports = (App) => {
     file.spam_charge += buffer.length
     let fsize = file.received / 1024
 
-    if (
-      (file.action === `image_upload`) ||
-      (file.action === `background_upload`)
-    ) {
-      if (fsize > App.config.max_image_size) {
-        delete App.vars.files[key]
-        return
-      }
-    }
-    else if (file.action === `audioclip_upload`) {
-      if (fsize > App.config.max_audioclip_size) {
-        delete App.vars.files[key]
-        return
-      }
-    }
-    else if (file.action === `tv_upload`) {
-      if (fsize > App.config.max_tv_size) {
-        delete App.vars.files[key]
-        return
-      }
+    if (fsize > file.max_size) {
+      delete App.vars.files[key]
+      return
     }
 
     if (file.spam_charge > App.sconfig.upload_spam_charge) {
@@ -119,7 +176,8 @@ module.exports = (App) => {
       let full_file = Buffer.concat(file.data)
 
       try {
-        if (data.action === `image_upload`) {
+        // Always use the action validated on the first slice
+        if (file.action === `image_upload`) {
           await App.handler.upload_media(socket, {
             file: full_file,
             file_name: file.name,
@@ -127,7 +185,7 @@ module.exports = (App) => {
             comment: file.comment,
           }, `image`)
         }
-        else if (data.action === `tv_upload`) {
+        else if (file.action === `tv_upload`) {
           await App.handler.upload_media(socket, {
             file: full_file,
             file_name: file.name,
@@ -135,19 +193,19 @@ module.exports = (App) => {
             comment: file.comment,
           }, `tv`)
         }
-        else if (data.action === `profilepic_upload`) {
+        else if (file.action === `profilepic_upload`) {
           await App.handler.upload_profilepic(socket, {
             image_file: full_file,
-            user_id: data.user_id,
+            user_id: file.user_id,
           })
         }
-        else if (data.action === `background_upload`) {
+        else if (file.action === `background_upload`) {
           await App.handler.upload_background(socket, {
             image_file: full_file,
             extension: file.extension,
           })
         }
-        else if (data.action === `audioclip_upload`) {
+        else if (file.action === `audioclip_upload`) {
           await App.handler.upload_audioclip(socket, {
             audio_file: full_file,
             extension: file.extension,
@@ -172,6 +230,10 @@ module.exports = (App) => {
 
   // Flags a file as cancelled
   App.handler.public.cancel_upload = (socket, data) => {
+    if ((typeof data.date !== `number`) && (typeof data.date !== `string`)) {
+      return
+    }
+
     let key = `${socket.hue.user_id}_${data.date}`
     let file = App.vars.files[key]
 
@@ -187,6 +249,7 @@ module.exports = (App) => {
     let head_res = await App.vars.fetch(args.src, {
       method: `HEAD`,
       size: max_size,
+      timeout: App.sconfig.link_fetch_timeout || 10000,
     })
 
     if (!head_res.ok) {
@@ -201,11 +264,7 @@ module.exports = (App) => {
       return
     }
 
-    if (content_length && (parseInt(content_length) > max_size)) {
-      App.logger.log_error(`Media is too large: ${content_length} bytes`)
-      return
-    }
-
+    // 'size' makes node-fetch abort if the body exceeds the limit
     let res = await App.vars.fetch(args.src, {
       method: `GET`,
       size: max_size,

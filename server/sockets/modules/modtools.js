@@ -1,7 +1,17 @@
 module.exports = (App) => {
   // Get ip address
+  // X-Forwarded-For is only trusted when the connection comes from a local proxy
+  // and only the last entry (added by that proxy) is used, the rest is client-controlled
   App.handler.get_ip_address = (socket) => {
-    return socket.client.request.headers[`x-forwarded-for`] || socket.client.conn.remoteAddress
+    let remote = socket.client.conn.remoteAddress || ``
+    let xff = socket.client.request.headers[`x-forwarded-for`]
+    let local = [`127.0.0.1`, `::1`, `::ffff:127.0.0.1`].includes(remote)
+
+    if (local && (typeof xff === `string`) && xff.trim()) {
+      return xff.split(`,`).pop().trim()
+    }
+
+    return remote
   }
 
   // Write banlist file
@@ -37,11 +47,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.username === undefined) {
-      return
-    }
-
-    if (data.username.length === 0) {
+    if ((typeof data.username !== `string`) || (data.username.length === 0)) {
       return
     }
 
@@ -321,8 +327,10 @@ module.exports = (App) => {
       return
     }
 
-    App.db_manager.delete_room(socket.hue.room_id)
-    let room_files = App.i.path.join(App.vars.media_root, `room`, socket.hue.room_id)
+    let room_id = socket.hue.room_id
+    App.db_manager.delete_room(room_id)
+    delete App.vars.rooms[room_id]
+    let room_files = App.i.path.join(App.vars.media_root, `room`, room_id)
     App.i.fs.rmSync(room_files, {recursive: true, force: true})
     App.handler.disconnect_room_sockets(socket)
   }
@@ -370,6 +378,10 @@ module.exports = (App) => {
       return
     }
 
+    if (typeof data.code !== `string`) {
+      return
+    }
+
     let code = data.code.trim()
 
     if (!code) {
@@ -384,6 +396,10 @@ module.exports = (App) => {
   App.handler.public.add_register_code = async (socket, data) => {
     if (!socket.hue.superuser) {
       App.handler.anti_spam_ban(socket)
+      return
+    }
+
+    if (typeof data.code !== `string`) {
       return
     }
 
@@ -411,7 +427,7 @@ module.exports = (App) => {
       App.handler.user_emit(socket, `register_code_added`, {code})
     }
     catch (e) {
-      App.logger.error(e)
+      App.logger.log_error(e)
     }
   }
 
@@ -430,7 +446,7 @@ module.exports = (App) => {
       return config[prop]
     }
     catch (e) {
-      App.logger.error(e)
+      App.logger.log_error(e)
     }
   }
 
@@ -451,7 +467,7 @@ module.exports = (App) => {
       await App.i.fsp.writeFile(fpath, App.i.yaml.stringify(config))
     }
     catch (e) {
-      App.logger.error(e)
+      App.logger.log_error(e)
     }
   }
 

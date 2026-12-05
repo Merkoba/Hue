@@ -264,6 +264,13 @@ function on_listening() {
 function do_shutdown() {
 	App.vars.exiting = true
 
+	try {
+		db_manager.flush_writes()
+	}
+	catch (err) {
+		console.error(err)
+	}
+
 	App.i.exiftool.end()
 	io.httpServer.close()
 	io.close()
@@ -275,6 +282,7 @@ function do_shutdown() {
 
 process.on(`SIGINT`, () => {
 	if (process.env.NODE_ENV === `development`) {
+		db_manager.flush_writes()
 		process.exit(0)
 	}
 	else {

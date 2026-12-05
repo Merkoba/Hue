@@ -17,7 +17,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.room_id === undefined) {
+    if ((typeof data.room_id !== `string`) || !data.room_id) {
       return App.handler.get_out(socket)
     }
 
@@ -28,18 +28,18 @@ module.exports = (App) => {
     if (data.alternative) {
       socket.hue.login_method = `alternative`
 
-      if (!data.username || !data.password) {
+      if ((typeof data.username !== `string`) || (typeof data.password !== `string`)) {
         return App.handler.get_out(socket)
       }
 
       data.username = data.username.trim()
       data.password = data.password.trim()
 
-      if ((data.username === undefined) || (data.password === undefined)) {
+      if (!data.username || !data.password) {
         return App.handler.get_out(socket)
       }
 
-      if (data.username > App.config.max_max_username_length) {
+      if (data.username.length > App.config.max_max_username_length) {
         return App.handler.get_out(socket)
       }
 
@@ -49,13 +49,14 @@ module.exports = (App) => {
     }
     else {
       socket.hue.login_method = `normal`
-      data.user_id = data.user_id.trim()
 
-      if ((data.user_id === undefined) || (data.token === undefined)) {
+      if ((typeof data.user_id !== `string`) || (typeof data.token !== `string`)) {
         return App.handler.get_out(socket)
       }
 
-      if (data.user_id > App.sconfig.max_user_id_length) {
+      data.user_id = data.user_id.trim()
+
+      if (data.user_id.length > App.sconfig.max_user_id_length) {
         return App.handler.get_out(socket)
       }
 
@@ -64,6 +65,22 @@ module.exports = (App) => {
       }
     }
 
+    // Mark as joining right away to block concurrent join attempts on this socket
+    socket.hue.joining = true
+
+    try {
+      await App.handler.authenticate_and_join(socket, data)
+    }
+    finally {
+      // Locked sockets (banned from the room) must stay blocked from re-joining
+      if (!socket.hue.joined && !socket.hue.locked) {
+        socket.hue.joining = false
+      }
+    }
+  }
+
+  // Verify credentials and join
+  App.handler.authenticate_and_join = async (socket, data) => {
     if (data.alternative) {
       let ans = await App.db_manager.check_password(
         data.username,
@@ -88,40 +105,49 @@ module.exports = (App) => {
       await App.handler.do_join(socket, info, userinfo, data)
     }
     else {
-      App.i.jwt.verify(data.token, App.sconfig.jwt_secret, async function(
-        err,
-        decoded,
-      ) {
-        if (err) {
-          return App.handler.get_out(socket)
-        }
-        else if (
-          (decoded.data === undefined) ||
-          (decoded.data.id === undefined)
-        ) {
-          return App.handler.get_out(socket)
-        }
+      // Use the promise form so errors propagate to the caller's try/catch
+      // (an async callback here would cause unhandled rejections)
+      let decoded
 
-        if (decoded.data.id !== data.user_id) {
-          return App.handler.get_out(socket)
-        }
+      try {
+        decoded = await new Promise((resolve, reject) => {
+          App.i.jwt.verify(data.token, App.sconfig.jwt_secret, (err, dec) => {
+            if (err) {
+              reject(err)
+            }
+            else {
+              resolve(dec)
+            }
+          })
+        })
+      }
+      catch (err) {
+        return App.handler.get_out(socket)
+      }
 
-        socket.hue.user_id = data.user_id
+      if (!decoded || !decoded.data || (decoded.data.id === undefined)) {
+        return App.handler.get_out(socket)
+      }
 
-        let info = await App.db_manager.get_room([`id`, data.room_id])
+      if (decoded.data.id !== data.user_id) {
+        return App.handler.get_out(socket)
+      }
 
-        if (!info) {
-          return App.handler.get_out(socket)
-        }
+      socket.hue.user_id = data.user_id
 
-        let userinfo = await App.db_manager.get_user([`id`, socket.hue.user_id])
+      let info = await App.db_manager.get_room([`id`, data.room_id])
 
-        if (!userinfo) {
-          return App.handler.get_out(socket)
-        }
+      if (!info) {
+        return App.handler.get_out(socket)
+      }
 
-        await App.handler.do_join(socket, info, userinfo, data)
-      })
+      let userinfo = await App.db_manager.get_user([`id`, socket.hue.user_id])
+
+      if (!userinfo) {
+        return App.handler.get_out(socket)
+      }
+
+      await App.handler.do_join(socket, info, userinfo, data)
     }
   }
 

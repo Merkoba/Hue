@@ -28,11 +28,20 @@ module.exports = (manager, stuff) => {
 
   // Do the write file operation
   function do_write_file(path) {
+    let item = manager.cache[path]
+
+    // The object might have been removed (e.g. deleted room)
+    if (!item) {
+      return
+    }
+
     stuff.utilz.loginfo(`Writing: ${path.split(`/`).slice(-2).join(`/`)}`)
-    manager.cache[path].last_write = Date.now()
+    clearTimeout(item.timeout)
+    item.timeout = undefined
+    item.last_write = Date.now()
 
     try {
-      fs.writeFileSync(path, JSON.stringify(manager.cache[path].obj), `utf8`)
+      fs.writeFileSync(path, JSON.stringify(item.obj), `utf8`)
     }
     catch (err) {
       stuff.logger.log_error(err)
@@ -53,6 +62,18 @@ module.exports = (manager, stuff) => {
 
   manager.cache = {}
 
+  // Write all pending (debounced) changes to disk now
+  // Used on shutdown so recent changes are not lost
+  manager.flush_writes = () => {
+    for (let path in manager.cache) {
+      let item = manager.cache[path]
+
+      if (item && item.timeout) {
+        do_write_file(path)
+      }
+    }
+  }
+
   // Add to memory cache
   manager.add_to_cache = (path, obj, proxy) => {
     if (manager.cache[path] === undefined) {
@@ -62,7 +83,20 @@ module.exports = (manager, stuff) => {
 
   // Remove from memory cache
   manager.remove_from_cache = (path, obj) => {
-    manager.cache[path] = undefined
+    if (manager.cache[path]) {
+      clearTimeout(manager.cache[path].timeout)
+    }
+
+    delete manager.cache[path]
+  }
+
+  // Check if an id is safe to use as a file name
+  // This prevents path traversal through ids like '../users/x'
+  manager.valid_id = (id) => {
+    return (typeof id === `string`) &&
+      (id.length > 0) &&
+      (id.length <= 200) &&
+      /^[\w-]+$/.test(id)
   }
 
   // Check if path is in cache
@@ -77,6 +111,10 @@ module.exports = (manager, stuff) => {
 
   // Get the full file path
   manager.get_file_path = (type, file_name) => {
+    if (!manager.valid_id(file_name)) {
+      throw new Error(`Invalid file name`)
+    }
+
     return path.join(root_path, `${stuff.sconfig.db_store_path}/${type}/${file_name}`)
   }
 
@@ -198,6 +236,10 @@ module.exports = (manager, stuff) => {
     let prop_2 = query[1]
 
     if ((type === `users`) && (query[0] === `username`)) {
+      if ((typeof prop_1 !== `string`) || (typeof prop_2 !== `string`)) {
+        return false
+      }
+
       prop_1 = prop_1.toLowerCase()
       prop_2 = prop_2.toLowerCase()
     }

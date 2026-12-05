@@ -2,7 +2,7 @@
 
 <html>
 	<head>
-		<title><%-vars.login_title%></title>
+		<title><%= vars.login_title %></title>
 
 		<%- include('pages_imports.ejs'); %>
 		<script src='https://www.google.com/recaptcha/api.js'></script>
@@ -19,7 +19,7 @@
 			<img id="hue_image" src="/static/assets/img/hue.png">
 
 			<form method="post" action="/login" name="login" onsubmit="return validate_form()">
-				<input type="hidden" name="fromurl" value="<%-vars.fromurl%>">
+				<input type="hidden" name="fromurl" value="<%= vars.fromurl %>">
 				<input type="text" placeholder="Username" name="username" id="login_username">
 				<div class="spacer4"></div>
 				<input type="password" placeholder="Password" name="password" id="login_password">

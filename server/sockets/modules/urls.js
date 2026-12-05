@@ -79,7 +79,7 @@ module.exports = (App) => {
             pid = id[1][0]
           }
           else {
-            return
+            return response
           }
 
           let res = await App.vars.fetch(
@@ -105,7 +105,19 @@ module.exports = (App) => {
       }
 
       // Do normal URL
-      let res = await App.vars.fetch(url, {timeout: App.sconfig.link_fetch_timeout})
+      // Limit the body size so huge responses can't exhaust memory
+      let res = await App.vars.fetch(url, {
+        timeout: App.sconfig.link_fetch_timeout,
+        size: 5 * 1024 * 1024,
+      })
+
+      let content_type = res.headers.get(`content-type`) || ``
+
+      if (content_type && !content_type.includes(`html`)) {
+        App.finish_metadata(response)
+        return response
+      }
+
       let body = await res.text()
 
       let $ = App.i.cheerio.load(body)

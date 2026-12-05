@@ -6,6 +6,10 @@ module.exports = (App) => {
       return
     }
 
+    if (typeof data.name !== `string`) {
+      return
+    }
+
     if (
       (data.name.length === 0) ||
       (data.name.length > App.config.max_room_name_length)
@@ -17,8 +21,12 @@ module.exports = (App) => {
       return
     }
 
-    data.user_id = socket.hue.user_id
-    let ans = await App.db_manager.create_room(data)
+    // Only pass known fields, the id is always generated
+    let ans = await App.db_manager.create_room({
+      name: data.name,
+      public: data.public !== false,
+      user_id: socket.hue.user_id,
+    })
     App.handler.user_emit(socket, `room_created`, {id: ans.id})
   }
 
