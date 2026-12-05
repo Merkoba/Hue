@@ -2,49 +2,47 @@
 
 `git clone --depth 1 https://github.com/Merkoba/Hue`
 
-Configuration is done in `user_config.json` and `user_config.secret.json` files placed in the config directory.
+Configuration is done in `user_config.yml` and `user_config.secret.yml` files placed in the config directory.
 
 Editing those files overrides settings in the default configuration files.
 
 The point of having separate files is so the default config files can be changed during an update while the user config files remain intact.
 
-Most of the defaults in `user_config.json` can be left as is.
+Most of the defaults in `user_config.yml` can be left as is.
 
-Most of the necessary configuration is set in `user_config.secret.json`, like api keys and secret strings.
+Most of the necessary configuration is set in `user_config.secret.yml`, like api keys and secret strings.
 
 Not all configurations need to be declared in the user configs, just the ones you want to override.
 
-Example of how to use `user_config.json`:
+Example of how to use `user_config.yml`:
 
-```javascript
-{
-    "max_topic_length": 2000,
-    "min_password_length": 3
-}
+```yaml
+max_topic_length: 2000
+min_password_length: 3
 ```
 
-Example of how to use `user_config.secret.json`:
+Example of how to use `user_config.secret.yml`:
 
-```javascript
-{
-    "youtube_api_key": "Avjioa5awfFF445234fAFDvF",
-    "superuser_usernames": ["ack", "trok"]
-}
+```yaml
+youtube_api_key: "Avjioa5awfFF445234fAFDvF"
+superuser_usernames:
+  - "ack"
+  - "trok"
 ```
 
-The admin's username must go in `superuser_usernames` in `user_config.secret.json`
+The admin's username must go in `superuser_usernames` in `user_config.secret.yml`
 
 The main room is created automatically at startup if it doesn't exist.
 
 To get admin rights on the room use `!annex` after joining it.
 
-To have a fully working system, as it is intended, getting all the `API keys` (you probably will only need `YouTube`) is very recommended. If you don't need some of these, disable them in `user_config.json` (for example `"youtube_enabled": false`) A `Google Recaptcha` key is necessary to enable captcha verification on registration, though captcha support can be disabled (`"recaptcha_enabled": false`). Set API keys in `user_config.secret.json`
+To have a fully working system, as it is intended, getting all the `API keys` (you probably will only need `YouTube`) is very recommended. If you don't need some of these, disable them in `user_config.yml` (for example `youtube_enabled: false`) A `Google Recaptcha` key is necessary to enable captcha verification on registration, though captcha support can be disabled (`recaptcha_enabled: false`). Set API keys in `user_config.secret.yml`
 
 Run `npm install` to install `Node` dependencies.
 
 Install `Redis`, which is used for sessions and some data cache.
 
-Go to `utils/` and run `bundle_all` to create the frontend files.
+Run `node utils/bundle.js` from the project root to create the frontend bundles.
 
 Try running the server with `node server/www`
 
@@ -58,7 +56,7 @@ That's an example of starting it with the user `node` in a production environmen
 
 ### Updates
 
-After a `git pull` with new changes it might be necessary to `bundle_all` again if frontend files changed.
+After a `git pull` with new changes it might be necessary to run `node utils/bundle.js` again if frontend files changed.
 
 If some ejs files or config files were changed it's not necessary to restart the server, since it checks automatically and reloads live. The terminal output will show messages when these get rebuilt.
 
