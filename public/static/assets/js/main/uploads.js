@@ -254,7 +254,13 @@ App.cancel_file_upload = (date) => {
   }
 
   App.change_upload_status(obj, `Cancelled`, true)
+  App.restore_upload_previews(obj)
+  delete App.files[date]
+  App.socket_emit(`cancel_upload`, {date})
+}
 
+// Restore preview images that were replaced while uploading
+App.restore_upload_previews = (obj) => {
   if (obj.args.action === `background_upload`) {
     DOM.el(`#admin_background`).src = App.background
     App.apply_background()
@@ -262,9 +268,6 @@ App.cancel_file_upload = (date) => {
   else if (obj.args.action === `profilepic_upload`) {
     DOM.el(`#user_profile_profilepic`).src = App.get_profilepic(App.user_id)
   }
-
-  delete App.files[date]
-  App.socket_emit(`cancel_upload`, {date})
 }
 
 // Gets the percentage based on the next file slice to be uploaded
@@ -350,7 +353,16 @@ App.upload_ended = (data) => {
 }
 
 // Shows an error message on file upload failure
-App.show_upload_error = () => {
+App.show_upload_error = (data = {}) => {
+  let obj = data.date !== undefined ? App.files[data.date] : undefined
+
+  // The server rejected an upload in progress
+  if (obj) {
+    App.change_upload_status(obj, `Failed`, true)
+    App.restore_upload_previews(obj)
+    delete App.files[data.date]
+  }
+
   App.checkmsg(`The file could not be uploaded`)
 }
 

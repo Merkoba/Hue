@@ -438,6 +438,9 @@ App.user_disconnect = (data) => {
     else if (type === `kicked`) {
       message = `${data.username} was kicked by ${info}`
     }
+    else if (type === `banned`) {
+      message = `${data.username} was banned by ${info}`
+    }
     else {
       message = `${data.username} left`
     }
@@ -472,13 +475,14 @@ App.forbidden_user = () => {
 
 // Announces username changes
 App.announce_new_username = (data) => {
-  App.replace_property_in_userlist_by_username(
-    data.old_username,
+  // Match by user id, usernames can differ only in case or change concurrently
+  App.replace_property_in_userlist_by_id(
+    data.user_id,
     `username`,
     data.username,
   )
 
-  if (App.username === data.old_username) {
+  if (data.user_id === App.user_id) {
     App.set_username(data.username)
 
     App.show_room_notification(
@@ -765,9 +769,9 @@ App.profilepic_changed = (data) => {
 
 // When any user changes their bio
 App.bio_changed = (data) => {
-  App.replace_property_in_userlist_by_username(data.username, `bio`, data.bio)
+  App.replace_property_in_userlist_by_id(data.user_id, `bio`, data.bio)
 
-  if (data.username === App.username) {
+  if (data.user_id === App.user_id) {
     App.set_bio(data.bio)
   }
 

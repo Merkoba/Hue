@@ -1,7 +1,7 @@
 // DOM v2.0.0
 const DOM = {}
-DOM.dataset_obj = {}
-DOM.dataset_id = 0
+// Element data is kept in a WeakMap so it's freed when elements are garbage collected
+DOM.dataset_map = new WeakMap()
 
 // Select a single element
 DOM.el = (query, root = document) => {
@@ -52,7 +52,21 @@ DOM.els_or_self = (query, root = document) => {
 // Clone element
 DOM.clone = (el) => {
   el = DOM.element(el)
-  return el.cloneNode(true)
+  let clone = el.cloneNode(true)
+
+  // Clones share the data of the original elements (same as before the WeakMap)
+  let originals = [el, ...el.querySelectorAll(`*`)]
+  let clones = [clone, ...clone.querySelectorAll(`*`)]
+
+  for (let i = 0; i < originals.length; i++) {
+    let obj = DOM.dataset_map.get(originals[i])
+
+    if (obj && clones[i]) {
+      DOM.dataset_map.set(clones[i], obj)
+    }
+  }
+
+  return clone
 }
 
 // Clone element children
@@ -76,20 +90,18 @@ DOM.dataset = (el, value, setvalue) => {
     return
   }
 
-  let id = el.dataset.dataset_id
+  let obj = DOM.dataset_map.get(el)
 
-  if (!id) {
-    id = DOM.dataset_id
-    DOM.dataset_id += 1
-    el.dataset.dataset_id = id
-    DOM.dataset_obj[id] = {}
+  if (!obj) {
+    obj = {}
+    DOM.dataset_map.set(el, obj)
   }
 
   if (setvalue !== undefined) {
-    DOM.dataset_obj[id][value] = setvalue
+    obj[value] = setvalue
   }
   else {
-    return DOM.dataset_obj[id][value]
+    return obj[value]
   }
 }
 

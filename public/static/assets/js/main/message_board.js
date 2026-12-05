@@ -244,9 +244,8 @@ App.add_post_to_message_board = (data, edited) => {
 
 // Fills the message board with init data
 App.init_message_board = (data) => {
-  if (data.message_board_posts.length > 0) {
-    DOM.el(`#message_board_container`).innerHTML = ``
-  }
+  // Always reset, otherwise posts removed while disconnected would remain
+  DOM.el(`#message_board_container`).innerHTML = ``
 
   for (let post of data.message_board_posts) {
     App.add_post_to_message_board(post)

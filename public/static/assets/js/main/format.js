@@ -24,7 +24,15 @@ App.setup_textparser_regexes = () => {
   )
 
   App.textparser_regexes.anchor_link.replace_function = (g1, g2, g3) => {
-    return `<a href="${g2}" class="anchor_link special_link" target="_blank" rel="noreferrer">${g3.trim().replace(/\s+/, `&nbsp;`)}</a>`
+    let href = g2.trim()
+    let text = g3.trim().replace(/\s+/, `&nbsp;`)
+
+    // Only allow web or local links (no javascript:, data:, etc)
+    if (!/^https?:\/\//i.test(href) && !/^\/(?!\/)/.test(href)) {
+      return text
+    }
+
+    return `<a href="${href}" class="anchor_link special_link" target="_blank" rel="noreferrer">${text}</a>`
   }
 
   App.textparser_regexes.parens = {}

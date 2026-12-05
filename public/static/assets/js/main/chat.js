@@ -1530,7 +1530,12 @@ App.show_log_messages = (log_messages) => {
       let type = message.type
       let data = message.data
 
-      if (data) {
+      if (!data) {
+        continue
+      }
+
+      // One bad entry shouldn't stop the rest of the log (and the join) from loading
+      try {
         if (type === `chat`) {
           App.make_chat_message(data)
         }
@@ -1540,6 +1545,9 @@ App.show_log_messages = (log_messages) => {
         else if (type === `tv`) {
           App.setup_media_object(`tv`, `show`, data)
         }
+      }
+      catch (err) {
+        App.loginfo(`Failed to show log message: ${err}`)
       }
     }
   }

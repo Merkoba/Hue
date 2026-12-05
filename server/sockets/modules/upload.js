@@ -28,6 +28,13 @@ module.exports = (App) => {
     }
 
     let key = `${socket.hue.user_id}_${data.date}`
+
+    // Tell the client the upload was rejected so it doesn't wait forever
+    let fail = () => {
+      delete App.vars.files[key]
+      App.handler.user_emit(socket, `upload_error`, {date: data.date})
+    }
+
     let file = App.vars.files[key]
 
     if (!file) {
@@ -47,17 +54,17 @@ module.exports = (App) => {
       }
 
       if (max_sizes[data.action] === undefined) {
-        return
+        return fail()
       }
 
       if ((typeof data.size !== `number`) || !(data.size > 0) ||
         ((data.size / 1024) > max_sizes[data.action])) {
-        return
+        return fail()
       }
 
       if (data.action === `background_upload`) {
         if (!App.handler.is_admin_or_op(socket)) {
-          return
+          return fail()
         }
       }
 
@@ -65,11 +72,11 @@ module.exports = (App) => {
         // Only superusers can change another user's profile picture
         if ((data.user_id !== undefined) && (data.user_id !== socket.hue.user_id)) {
           if (!socket.hue.superuser) {
-            return
+            return fail()
           }
 
           if ((typeof data.user_id !== `string`) || !App.db_manager.valid_id(data.user_id)) {
-            return
+            return fail()
           }
         }
       }
@@ -78,40 +85,40 @@ module.exports = (App) => {
 
       if ((data.action === `image_upload`) || (data.action === `background_upload`)) {
         if (!App.utilz.is_image(data.name)) {
-          return
+          return fail()
         }
       }
       else if (data.action === `profilepic_upload`) {
         if (ext !== `png`) {
-          return
+          return fail()
         }
       }
       else if (data.action === `tv_upload`) {
         if (!App.utilz.is_video(data.name) && !App.utilz.is_audio(data.name)) {
-          return
+          return fail()
         }
       }
       else if (data.action === `audioclip_upload`) {
         if (ext !== `mp3`) {
-          return
+          return fail()
         }
       }
 
       if (!/^\w+$/.test(ext)) {
-        return
+        return fail()
       }
 
       if (data.name.length > App.config.safe_limit_4) {
-        return
+        return fail()
       }
 
       if (data.comment !== undefined) {
         if (typeof data.comment !== `string`) {
-          return
+          return fail()
         }
 
         if (data.comment.length > App.config.max_media_comment_length) {
-          return
+          return fail()
         }
       }
 
@@ -143,7 +150,7 @@ module.exports = (App) => {
       !ArrayBuffer.isView(data.data)) {
       delete App.vars.files[key]
       App.handler.add_spam(socket)
-      return
+      return fail()
     }
 
     let buffer = Buffer.from(data.data)
@@ -155,7 +162,7 @@ module.exports = (App) => {
 
     if (fsize > file.max_size) {
       delete App.vars.files[key]
-      return
+      return fail()
     }
 
     if (file.spam_charge > App.sconfig.upload_spam_charge) {
@@ -213,9 +220,8 @@ module.exports = (App) => {
         }
       }
       catch (err) {
-        delete App.vars.files[key]
         App.logger.log_error(err)
-        return
+        return fail()
       }
 
       delete App.vars.files[key]

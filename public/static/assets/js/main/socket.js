@@ -25,7 +25,7 @@ App.server_update_events = {
     App.user_join(data)
   },
   upload_error: (data) => {
-    App.show_upload_error()
+    App.show_upload_error(data)
   },
   topic_changed: (data) => {
     App.announce_topic_change(data)

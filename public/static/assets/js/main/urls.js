@@ -1,66 +1,66 @@
 // Get urlize html
+// Only text outside of tags (and outside existing links) is processed
+// so URLs inside attributes are never touched
 App.urlize_html = (html, limit_width = true, force_full = false) => {
   try {
     if (!html) {
       return ``
     }
 
-    let split = html.split(/\s+/)
-    let matches = []
-    let reg = /(?:^|\s|<|>|gt;)"?(https?:\/\/([^"|\s|<|>]{3,}))/
+    let cls = `generic action`
 
-    for (let s of split) {
-      let result = reg.exec(s)
+    // Stop at whitespace, quotes, brackets, pipes, and escaped html entities
+    let url_regex = /(^|\s|;)(https?:\/\/(?:(?!&(?:quot|#39|#x27|lt|gt|nbsp);)[^\s"<>|]){3,})/g
 
-      if (result) {
-        matches.push(result[1])
+    let make_link = (url) => {
+      let u = url
+
+      if (!force_full && App.get_setting(`short_urls`)) {
+        u = App.utilz.remove_protocol(u)
       }
-    }
 
-    function on_matches(matches) {
-      let cls = `generic action`
-      let used_urls = []
+      if (limit_width) {
+        let max = App.config.max_displayed_url
 
-      for (let i = 0; i < matches.length; i++) {
-        let url = matches[i]
-
-        if (used_urls.includes(url)) {
-          continue
+        if (u.length > max) {
+          u = `${u.substring(0, max)}...`
         }
-
-        used_urls.push(url)
-
-        let rep = new RegExp(
-          App.utilz.escape_regex(matches[i]),
-          `g`,
-        )
-
-        let u = matches[i]
-
-        if (!force_full && App.get_setting(`short_urls`)) {
-          u = App.utilz.remove_protocol(u)
-        }
-
-        if (limit_width) {
-          let max = App.config.max_displayed_url
-
-          if (u.length > max) {
-            u = `${u.substring(0, max)}...`
-          }
-        }
-
-        html = html.replace(
-          rep,
-          `<a class="${cls}" target="_blank" href="${url}" rel="noreferrer">${u}</a>`,
-        )
       }
+
+      return `<a class="${cls}" target="_blank" href="${url}" rel="noreferrer">${u}</a>`
     }
 
-    if (matches.length > 0) {
-      on_matches(matches)
+    let parts = html.split(/(<[^>]*>)/)
+    let link_depth = 0
+
+    for (let i = 0; i < parts.length; i++) {
+      let part = parts[i]
+
+      if (!part) {
+        continue
+      }
+
+      if (part.startsWith(`<`)) {
+        if (/^<a[\s>]/i.test(part)) {
+          link_depth += 1
+        }
+        else if (/^<\/a\s*>/i.test(part)) {
+          link_depth = Math.max(0, link_depth - 1)
+        }
+
+        continue
+      }
+
+      if (link_depth > 0) {
+        continue
+      }
+
+      parts[i] = part.replace(url_regex, (match, before, url) => {
+        return `${before}${make_link(url)}`
+      })
     }
 
-    return html
+    return parts.join(``)
   }
   catch (err) {
     App.utilz.loginfo(err)
@@ -87,6 +87,18 @@ App.urlize = (el, limit_width, force_full) => {
 App.goto_url = (url, mode, encode = false) => {
   if (encode) {
     url = encodeURI(url)
+  }
+
+  // Only navigate to web urls or local paths (no javascript:, data:, etc)
+  try {
+    let parsed = new URL(url, window.location.origin)
+
+    if (![`http:`, `https:`].includes(parsed.protocol)) {
+      return
+    }
+  }
+  catch (err) {
+    return
   }
 
   if (mode === `tab`) {

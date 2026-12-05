@@ -124,6 +124,7 @@ module.exports = (App) => {
       (dimensions.width !== App.config.profilepic_diameter) ||
       (dimensions.height !== App.config.profilepic_diameter)
     ) {
+      App.handler.user_emit(socket, `upload_error`, {})
       return
     }
 

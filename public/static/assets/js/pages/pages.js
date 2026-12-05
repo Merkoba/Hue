@@ -13,8 +13,9 @@ function msg_info_after_close(instance) {
   DOM.el(`form`).querySelector(`input`).focus()
 }
 
+// Messages are plain text (some come from the url) so they are escaped
 function show_info(s) {
-  msg_info.show(s)
+  msg_info.show(utilz.make_html_safe(String(s)))
 }
 
 document.addEventListener(`keydown`, function(e) {

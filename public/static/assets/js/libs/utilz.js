@@ -559,7 +559,12 @@ const Utilz = () => {
 
   // Turn a string into safe HTML by replacing < and > to safe versions
   utilz.make_html_safe = (s) => {
-    return s.replace(/</g, `&lt;`).replace(/>/g, `&gt;`)
+    return s
+      .replace(/&/g, `&amp;`)
+      .replace(/</g, `&lt;`)
+      .replace(/>/g, `&gt;`)
+      .replace(/"/g, `&quot;`)
+      .replace(/'/g, `&#39;`)
   }
 
   // Find the similarity between two strings

@@ -192,6 +192,12 @@ App.process_input = (args = {}) => {
       return
     }
 
+    // The server drops messages with too many lines, keep the input so it's not lost
+    if (num_lines > App.config.max_num_newlines) {
+      App.checkmsg(`Message has too many lines (max ${App.config.max_num_newlines})`)
+      return
+    }
+
     if (args.message.length > App.config.max_input_length) {
       args.message = args.message.substring(0, App.config.max_input_length)
     }

@@ -681,6 +681,11 @@ App.open_url_menu_by_media_id = (type, id) => {
 
 // Send a media edit comment emit to the server
 App.do_edit_media_comment = (type, id, comment) => {
+  if (comment.length > App.config.max_media_comment_length) {
+    App.checkmsg(`Comment is too long (max ${App.config.max_media_comment_length})`)
+    return
+  }
+
   App.socket_emit(`edit_media_comment`, {
     type,
     id,

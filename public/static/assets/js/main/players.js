@@ -112,7 +112,11 @@ App.create_twitch_tv_player = () => {
   let channel = `dummy`
 
   if (c.type === `twitch`) {
-    channel = App.utilz.get_twitch_id(c.source)[1]
+    let info = App.utilz.get_twitch_id(c.source)
+
+    if (info) {
+      channel = info[1]
+    }
   }
 
   try {
