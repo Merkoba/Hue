@@ -32,6 +32,11 @@ App.setup_textparser_regexes = () => {
       return text
     }
 
+    // A url has no spaces, this keeps arbitrary text out of the attribute
+    if (/\s/.test(href)) {
+      return text
+    }
+
     return `<a href="${href}" class="anchor_link special_link" target="_blank" rel="noreferrer">${text}</a>`
   }
 
@@ -162,13 +167,11 @@ App.format_chars = (text) => {
   function action(regex, func, full = false) {
     let matches = [...text.matchAll(regex)]
 
+    // A function is used as the replacement so patterns like $` or $' in the message
+    // are not expanded by replace (they copied surrounding html into attributes)
     for (let match of matches) {
-      if (full) {
-        text = text.replace(match[0], func(match[0]))
-      }
-      else {
-        text = text.replace(match[0], func(match[1]))
-      }
+      let replacement = full ? func(match[0]) : func(match[1])
+      text = text.replace(match[0], () => replacement)
     }
   }
 

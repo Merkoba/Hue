@@ -87,7 +87,9 @@ App.show_info = (info) => {
 // Show info window or show in chat
 App.checkmsg = (s) => {
   if (App.modal_open) {
-    App.show_info(s)
+    // The info window renders html, these messages are plain text
+    // (they can include room names, usernames, or typed commands)
+    App.show_info(App.utilz.make_html_safe(s))
   }
   else {
     App.feedback(s)
