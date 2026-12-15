@@ -183,6 +183,23 @@ module.exports = (App) => {
     socket.hue.bio = userinfo.bio
     socket.hue.joining = true
     socket.hue.last_chat_message = Date.now()
+
+    if (App.handler.is_superuser_name(userinfo.username)) {
+      socket.hue.superuser = true
+    }
+
+    // Check room bans before joining the socket.io room,
+    // otherwise banned users receive the room's emits during the checks below
+    if (!socket.hue.superuser && info.bans.includes(socket.hue.user_id)) {
+      socket.hue.locked = true
+
+      App.handler.user_emit(socket, `joined`, {
+        room_locked: true,
+      })
+
+      return
+    }
+
     socket.join(socket.hue.room_id)
 
     if (await App.handler.check_multipe_joins(socket)) {
@@ -191,21 +208,6 @@ module.exports = (App) => {
 
     if (await App.handler.check_socket_limit(socket)) {
       return App.handler.get_out(socket)
-    }
-
-    if (App.handler.is_superuser_name(userinfo.username)) {
-      socket.hue.superuser = true
-    }
-
-    if (!socket.hue.superuser && info.bans.includes(socket.hue.user_id)) {
-      socket.leave(socket.hue.room_id)
-      socket.hue.locked = true
-
-      App.handler.user_emit(socket, `joined`, {
-        room_locked: true,
-      })
-
-      return
     }
 
     App.handler.log_user_data(socket)

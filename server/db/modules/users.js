@@ -40,6 +40,11 @@ module.exports = (manager, stuff) => {
 
       let hash = await stuff.i.bcrypt.hash(info.password, stuff.sconfig.encryption_cost)
 
+      // Hashing takes a while, the name could have been taken by a rename meanwhile
+      if (await manager.get_user([`username`, info.username])) {
+        throw new Error(`Username already exists`)
+      }
+
       let user = {
         username: info.username,
         password: hash,
@@ -67,6 +72,11 @@ module.exports = (manager, stuff) => {
     }
 
     if (current_username === new_username) {
+      return false
+    }
+
+    // The name is being registered right now
+    if (pending_usernames.has(new_username.toLowerCase())) {
       return false
     }
 

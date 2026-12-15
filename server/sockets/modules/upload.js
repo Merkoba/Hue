@@ -63,11 +63,12 @@ module.exports = (App) => {
         tv_upload: App.config.max_tv_size,
       }
 
-      if (max_sizes[data.action] === undefined) {
+      // Own properties only, names like 'constructor' would skip the size limits
+      if (!Object.prototype.hasOwnProperty.call(max_sizes, data.action)) {
         return fail()
       }
 
-      if ((typeof data.size !== `number`) || !(data.size > 0) ||
+      if ((typeof data.size !== `number`) || !Number.isFinite(data.size) || !(data.size > 0) ||
         ((data.size / 1024) > max_sizes[data.action])) {
         return fail()
       }
@@ -189,6 +190,8 @@ module.exports = (App) => {
     file.updated = Date.now()
 
     if (file.slice * App.config.upload_slice_size >= file.size) {
+      // Remove it now, slices arriving while the file is processed must not complete it again
+      delete App.vars.files[key]
       App.handler.user_emit(socket, `upload_ended`, {date: data.date})
       let full_file = Buffer.concat(file.data)
 
@@ -233,8 +236,6 @@ module.exports = (App) => {
         App.logger.log_error(err)
         return fail()
       }
-
-      delete App.vars.files[key]
     }
     else {
       App.handler.user_emit(socket, `request_slice_upload`, {

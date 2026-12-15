@@ -168,7 +168,8 @@ module.exports = (manager, stuff) => {
       let files = await stuff.i.fsp.readdir(manager.get_dir_path(type))
 
       for (let file of files) {
-        if (file.startsWith(`.`)) {
+        // Skip stray files (backups, editor files), get_file_path throws on them
+        if (file.startsWith(`.`) || !manager.valid_id(file)) {
           continue
         }
 

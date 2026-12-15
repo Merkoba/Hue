@@ -121,20 +121,20 @@ module.exports = (App) => {
   let http_agent = new (require(`http`).Agent)({lookup: safe_lookup})
   let https_agent = new (require(`https`).Agent)({lookup: safe_lookup})
 
-  App.vars.fetch = (url, args = {}) => {
-    App.utilz.loginfo(`Fetching ${url} ...`)
-
+  // Check that a url is allowed to be fetched
+  // Returns an error message, or nothing if it's ok
+  function check_fetch_url(url) {
     let parsed
 
     try {
       parsed = new URL(url)
     }
     catch (err) {
-      return Promise.reject(new Error(`Invalid URL`))
+      return `Invalid URL`
     }
 
     if (![`http:`, `https:`].includes(parsed.protocol)) {
-      return Promise.reject(new Error(`Invalid protocol`))
+      return `Invalid protocol`
     }
 
     if (App.sconfig.allow_private_fetch !== true) {
@@ -142,15 +142,64 @@ module.exports = (App) => {
       let host = parsed.hostname.replace(/^\[|\]$/g, ``)
 
       if (require(`net`).isIP(host) && App.vars.is_private_ip(host)) {
-        return Promise.reject(new Error(`Blocked private address`))
+        return `Blocked private address`
       }
+    }
+  }
 
+  let max_fetch_redirects = 5
+
+  // Redirects are followed manually so every hop gets checked
+  // (a redirect to a literal private ip never reaches the dns lookup check)
+  App.vars.fetch = async (url, args = {}) => {
+    App.utilz.loginfo(`Fetching ${url} ...`)
+
+    if (App.sconfig.allow_private_fetch !== true) {
       args.agent = (u) => u.protocol === `http:` ? http_agent : https_agent
     }
 
     args.headers = args.headers || {}
     args.headers[`user-agent`] = `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.5735.90 Safari/537.36`
-    return App.i.fetch(url, args)
+    args.redirect = `manual`
+
+    for (let i = 0; i <= max_fetch_redirects; i++) {
+      let error = check_fetch_url(url)
+
+      if (error) {
+        throw new Error(error)
+      }
+
+      let res = await App.i.fetch(url, args)
+
+      if (![301, 302, 303, 307, 308].includes(res.status)) {
+        return res
+      }
+
+      let location = res.headers.get(`location`)
+
+      if (!location) {
+        return res
+      }
+
+      // Resolve relative locations against the current url
+      try {
+        url = new URL(location, url).href
+      }
+      catch (err) {
+        throw new Error(`Invalid URL`)
+      }
+
+      // Custom headers (like api keys) must not follow to another site
+      let ua = args.headers[`user-agent`]
+      args.headers = {"user-agent": ua}
+
+      if ((res.status === 303) || ([301, 302].includes(res.status) && (args.method === `POST`))) {
+        args.method = `GET`
+        delete args.body
+      }
+    }
+
+    throw new Error(`Too many redirects`)
   }
 
   App.vars.tv_link_types = [`youtube`, `twitch`, `video`]

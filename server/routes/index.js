@@ -181,8 +181,32 @@ module.exports = (db_manager, config, sconfig, utilz) => {
 
   function start_view_check() {
     setInterval(() => {
-      if ((get_view_mtime() !== view_mtime) || (config.mtime !== config_mtime)) {
-        build_view()
+      // A template saved with a syntax error must not crash the running server
+      // The previous view stays in place until the files are fixed
+      let backup = {...view}
+
+      try {
+        if ((get_view_mtime() !== view_mtime) || (config.mtime !== config_mtime)) {
+          build_view()
+        }
+      }
+      catch (err) {
+        console.error(`View rebuild failed: ${err.message}`)
+
+        for (let key of Object.keys(view)) {
+          delete view[key]
+        }
+
+        Object.assign(view, backup)
+
+        // Don't retry until something changes again
+        try {
+          view_mtime = get_view_mtime()
+          config_mtime = config.mtime
+        }
+        catch (err2) {
+          // Try again on the next check
+        }
       }
     }, view_check_delay)
   }

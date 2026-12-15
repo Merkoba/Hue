@@ -312,6 +312,12 @@ function do_shutdown() {
 	})
 }
 
+// Service managers (systemd, docker) stop the process with SIGTERM
+// Without this the pending db writes were lost
+process.on(`SIGTERM`, () => {
+	do_shutdown()
+})
+
 process.on(`SIGINT`, () => {
 	if (process.env.NODE_ENV === `development`) {
 		db_manager.flush_writes()
