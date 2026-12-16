@@ -67,6 +67,9 @@ App.apply_theme = (background_color = ``, text_color = ``) => {
 
   let doc = document.documentElement
 
+  // Native controls (scrollbars, selects, checkboxes) follow the theme's brightness
+  doc.style.colorScheme = App.colorlib.is_light(background_color) ? `light` : `dark`
+
   if (App.get_setting(`hide_scrollbars`)) {
     doc.classList.add(`no_scrollbars`)
   }

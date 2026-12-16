@@ -51,3 +51,13 @@ App.toggle_notifications_enabled = () => {
   App.flash_info(`Info`, `Notification popups are now ${what}`)
   App.save_room_state()
 }
+
+// Sets the number shown next to a header icon
+// The badge is hidden when there's nothing to show
+// If alert is true the badge stands out to signal there's something new
+App.set_header_count = (what, count, alert = true) => {
+  let el = DOM.el(`#header_${what}_count`)
+  el.textContent = count
+  el.classList.toggle(`count_zero`, count <= 0)
+  el.classList.toggle(`count_alert`, alert && (count > 0))
+}

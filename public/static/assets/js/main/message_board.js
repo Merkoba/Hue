@@ -362,7 +362,7 @@ App.check_last_message_board_post = () => {
   let posts = DOM.els(`#message_board_container .message_board_post`)
 
   if (posts.length === 0) {
-    DOM.el(`#header_message_board_count`).textContent = `(0)`
+    App.set_header_count(`message_board`, 0)
     return
   }
 
@@ -383,7 +383,7 @@ App.check_last_message_board_post = () => {
       }
 
       App.unread_message_board_count = count
-      DOM.el(`#header_message_board_count`).textContent = `(${count})`
+      App.set_header_count(`message_board`, count)
     }
     else {
       App.update_last_message_post_checked()
@@ -391,7 +391,7 @@ App.check_last_message_board_post = () => {
   }
   else {
     App.unread_message_board_count = 0
-    DOM.el(`#header_message_board_count`).textContent = `(0)`
+    App.set_header_count(`message_board`, 0)
   }
 }
 

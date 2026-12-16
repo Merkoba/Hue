@@ -129,7 +129,7 @@ App.push_notification = (args) => {
   if (args.increase_counter && !App.msg_notifications.is_open() && !App.has_focus) {
     if (App.notifications_count < 100) {
       App.notifications_count += 1
-      DOM.el(`#header_notifications_count`).textContent = `(${App.notifications_count})`
+      App.set_header_count(`notifications`, App.notifications_count)
     }
   }
 
@@ -147,7 +147,7 @@ App.show_notifications = (filter = ``) => {
   DOM.el(`#notifications_filter`).value = filter
   App.do_modal_filter()
   App.notifications_count = 0
-  DOM.el(`#header_notifications_count`).textContent = `(0)`
+  App.set_header_count(`notifications`, 0)
 }
 
 // Centralized function for room changes

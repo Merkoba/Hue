@@ -428,7 +428,7 @@ App.show_whispers = (filter = ``) => {
 // Updates the whispers unread count
 App.update_whispers_unread_count = () => {
   let num = Math.min(100, App.get_unread_whispers())
-  DOM.el(`#header_whispers_count`).textContent = `(${num})`
+  App.set_header_count(`whispers`, num)
 }
 
 // Get a list of unread whispers
