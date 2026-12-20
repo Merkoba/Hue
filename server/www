@@ -314,9 +314,22 @@ function do_shutdown() {
 	io.httpServer.close()
 	io.close()
 
-	server.close(() => {
+	// Write whatever changed while closing, then exit
+	let finish = () => {
+		try {
+			db_manager.flush_writes()
+		}
+		catch (err) {
+			console.error(err)
+		}
+
 		process.exit(0)
-	})
+	}
+
+	server.close(finish)
+
+	// Open connections can keep the server from closing, don't wait forever
+	setTimeout(finish, 5000).unref()
 }
 
 // Service managers (systemd, docker) stop the process with SIGTERM

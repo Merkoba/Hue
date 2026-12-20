@@ -75,10 +75,16 @@ module.exports = (manager, stuff) => {
       return false
     }
 
-    // The name is being registered right now
-    if (pending_usernames.has(new_username.toLowerCase())) {
+    // The name is being registered (or taken by another rename) right now
+    let lower = new_username.toLowerCase()
+
+    if (pending_usernames.has(lower)) {
       return false
     }
+
+    // Reserve it during the checks below, two renames to the same name
+    // at the same time would both pass them
+    pending_usernames.add(lower)
 
     try {
       let user = await manager.get_user([`id`, id], {username: 1})
@@ -100,6 +106,9 @@ module.exports = (manager, stuff) => {
     catch (err) {
       stuff.logger.log_error(err)
       throw err
+    }
+    finally {
+      pending_usernames.delete(lower)
     }
   }
 

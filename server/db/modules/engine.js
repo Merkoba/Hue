@@ -5,6 +5,11 @@ let root_path = path.join(__dirname, `../../../`)
 module.exports = (manager, stuff) => {
   // Write to a file
   function write_file(path) {
+    // The object might have been removed (e.g. deleted room) while something still held it
+    if (!manager.cache[path]) {
+      return
+    }
+
     clearTimeout(manager.cache[path].timeout)
 
     if (Date.now() - manager.cache[path].last_write > stuff.sconfig.db_write_file_timeout_limit) {
@@ -50,7 +55,37 @@ module.exports = (manager, stuff) => {
     }
     catch (err) {
       stuff.logger.log_error(err)
+
+      // Try again later, otherwise the change only exists in memory until the next one
+      // (pending timeouts are also written on shutdown)
+      item.timeout = setTimeout(() => {
+        do_write_file(path)
+      }, stuff.sconfig.db_write_file_timeout_limit)
     }
+  }
+
+  // Check that a value matches the type of a schema item
+  // typeof alone is not enough: null and arrays are 'object', NaN is 'number'
+  function valid_type(item, value) {
+    if (typeof value !== item.type) {
+      return false
+    }
+
+    if (item.type === `object`) {
+      if (value === null) {
+        return false
+      }
+
+      if (Array.isArray(value) !== Array.isArray(item.default)) {
+        return false
+      }
+    }
+
+    if ((item.type === `number`) && !Number.isFinite(value)) {
+      return false
+    }
+
+    return true
   }
 
   // Get a new id
@@ -133,8 +168,8 @@ module.exports = (manager, stuff) => {
       },
 
       set(target, property, value) {
-        if (property in schema) {
-          if (typeof value === schema[property].type) {
+        if (Object.prototype.hasOwnProperty.call(schema, property)) {
+          if (valid_type(schema[property], value)) {
             target[property] = value
             target.modified = Date.now()
             write_file(path)
@@ -144,8 +179,11 @@ module.exports = (manager, stuff) => {
           }
         }
         else {
-          stuff.logger.log_error(`DB Engine: '${property}' is not in the schema`)
+          stuff.logger.log_error(`DB Engine: '${String(property)}' is not in the schema`)
         }
+
+        // Always report success, returning nothing throws in strict mode code
+        return true
       },
     }
 
@@ -206,6 +244,35 @@ module.exports = (manager, stuff) => {
     return objs
   }
 
+  // Files being read from disk right now
+  let loading = {}
+
+  // Read a file from disk and add it to the cache
+  // Simultaneous requests for the same file share one read
+  // Otherwise each one got its own copy of the object, and the changes
+  // made to the copies that didn't reach the cache were lost
+  function load_file(type, path) {
+    if (!loading[path]) {
+      loading[path] = (async () => {
+        let text = await stuff.i.fsp.readFile(path, `utf8`)
+        let original = JSON.parse(text)
+
+        // It could have been inserted while reading
+        if (!manager.path_in_cache(path)) {
+          let proxy = manager.make_proxy_object(original, path, type)
+          manager.add_to_cache(path, original, proxy)
+          check_version(type, path, proxy)
+        }
+
+        return manager.cache[path].proxy
+      })().finally(() => {
+        delete loading[path]
+      })
+    }
+
+    return loading[path]
+  }
+
   // Check if the file matches
   async function check_file(type, path, query) {
     if (manager.path_in_cache(path)) {
@@ -218,11 +285,7 @@ module.exports = (manager, stuff) => {
       throw new Error(`Nothing found`)
     }
     else {
-      let text = await stuff.i.fsp.readFile(path, `utf8`)
-      let original = JSON.parse(text)
-      let proxy = manager.make_proxy_object(original, path, type)
-      manager.add_to_cache(path, original, proxy)
-      check_version(type, path, proxy)
+      let proxy = await load_file(type, path)
 
       if (check_file_query(type, proxy, query)) {
         return proxy
@@ -292,7 +355,7 @@ module.exports = (manager, stuff) => {
         continue
       }
 
-      if (typeof obj[key] !== item.type) {
+      if (!valid_type(item, obj[key])) {
         obj[key] = item.default
       }
     }
