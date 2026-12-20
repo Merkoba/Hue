@@ -77,6 +77,10 @@ App.send_inline_whisper = (arg) => {
     return
   }
 
+  if (!App.check_limited()) {
+    return
+  }
+
   App.do_send_whisper({message, usernames: c_usernames, type: `user`})
 }
 
@@ -277,6 +281,10 @@ App.send_whisper = (message) => {
     return true
   }
 
+  if (!App.check_limited()) {
+    return false
+  }
+
   let usernames = App.whisper_users
 
   if (!usernames) {
@@ -290,7 +298,7 @@ App.send_whisper = (message) => {
     let user = App.get_userlist_item_by_username(u)
 
     if (!user) {
-      discarded.push(user.username)
+      discarded.push(u)
     }
     else {
       approved.push(user.username)

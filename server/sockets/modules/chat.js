@@ -45,7 +45,8 @@ module.exports = (App) => {
       return
     }
 
-    if (data.message.length === 0) {
+    // Blank messages (only spaces or newlines) are not allowed
+    if (!data.message.trim()) {
       return
     }
 
@@ -106,7 +107,8 @@ module.exports = (App) => {
       return
     }
 
-    if (quote_username.length > App.config.max_username_length) {
+    // Old usernames can be longer than the current limit
+    if (quote_username.length > App.config.max_max_username_length) {
       return
     }
 
@@ -124,13 +126,64 @@ module.exports = (App) => {
     // state of the log (it could change while waiting for the network)
     let linkdata = await App.handler.process_message_links(data.message)
 
-    if (data.edit_id) {
-      let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+    // Things could have changed while waiting in the queue or for the network
+    // The user might have been kicked or banned, or the room limited or deleted
+    if (socket.hue.kicked || socket.hue.banned) {
+      return
+    }
 
-      if (!info) {
-        return
+    if (!App.handler.check_limited(socket)) {
+      return
+    }
+
+    let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
+
+    if (!data.edit_id) {
+      if (quote) {
+        // Don't trust the client about who is being quoted, else replies
+        // could be attributed to (and highlight) arbitrary users
+        let quoted
+
+        for (let msg of info.log_messages) {
+          if (msg.data.id && (msg.data.id === quote_id)) {
+            quoted = msg
+            break
+          }
+        }
+
+        if (quoted) {
+          if (!quoted.data.user_id) {
+            return
+          }
+
+          quote_user_id = quoted.data.user_id
+          quote_username = quoted.data.username
+        }
+        else {
+          // The quoted message is not in the log anymore
+          // At least the user must exist and the username must match
+          let quoted_user = await App.db_manager.get_user([`id`, quote_user_id])
+
+          if (!quoted_user) {
+            return
+          }
+
+          quote_username = quoted_user.username
+        }
       }
+      else {
+        // Quote data only makes sense with a quote
+        quote_username = ``
+        quote_user_id = ``
+        quote_id = ``
+      }
+    }
 
+    if (data.edit_id) {
       for (let i = 0; i < info.log_messages.length; i++) {
         // Only chat messages can be edited this way (media comments have their own edit)
         if (info.log_messages[i].type !== `chat`) {
@@ -282,16 +335,11 @@ module.exports = (App) => {
           return
         }
 
+        // The account might not exist anymore, the message can still be deleted
         let userinfo = await App.db_manager.get_user([`id`, message.data.user_id])
-
-        if (!userinfo) {
-          App.handler.user_emit(socket, `user_not_found`, {})
-          return
-        }
-
-        let id = userinfo.id
+        let id = message.data.user_id
         let current_role = info.keys[id] || App.vars.default_role
-        message_username = userinfo.username
+        message_username = userinfo ? userinfo.username : message.data.username || `unknown`
 
         if (!socket.hue.superuser) {
           if (current_role === `admin`) {
@@ -392,21 +440,18 @@ module.exports = (App) => {
         continue
       }
 
+      // The account might not exist anymore, the messages can still be deleted
       let userinfo = await App.db_manager.get_user([`id`, user_id])
 
-      if (!userinfo) {
-        continue
-      }
-
       if (!socket.hue.superuser) {
-        let current_role = info.keys[userinfo.id] || App.vars.default_role
+        let current_role = info.keys[user_id] || App.vars.default_role
 
         if ((current_role === `admin`) || ((current_role === `op`) && (socket.hue.role !== `admin`))) {
           continue
         }
       }
 
-      allowed[user_id] = userinfo.username
+      allowed[user_id] = userinfo ? userinfo.username : msg.data.username || `unknown`
     }
 
     // Read the list after the awaits above so it's not stale
@@ -479,7 +524,7 @@ module.exports = (App) => {
   }
 
   // Deletes all messages and remove media
-  App.handler.public.clear_log =async (socket, data) => {
+  App.handler.public.clear_log = async (socket, data) => {
     if (!App.handler.is_admin(socket)) {
       App.handler.anti_spam_ban(socket)
       return
@@ -600,10 +645,21 @@ module.exports = (App) => {
       return
     }
 
+    if (data.user_id.length > App.sconfig.max_user_id_length) {
+      return
+    }
+
+    // The account might not exist anymore, the messages can still be deleted
     let userinfo = await App.db_manager.get_user([`id`, data.user_id])
 
     if (!userinfo) {
-      return
+      let message = info.log_messages.find(x => x.data.user_id === data.user_id)
+
+      if (!message) {
+        return
+      }
+
+      userinfo = {id: data.user_id, username: message.data.username || `unknown`}
     }
 
     // Same role hierarchy as single message deletion
@@ -646,7 +702,16 @@ module.exports = (App) => {
       return
     }
 
+    if (data.id.length > App.sconfig.max_message_id_length) {
+      return
+    }
+
     if ((data.type !== `like`) && (data.type !== `unlike`)) {
+      return
+    }
+
+    if (!App.handler.check_limited(socket)) {
+      App.handler.add_spam(socket, App.vars.limited_spam)
       return
     }
 

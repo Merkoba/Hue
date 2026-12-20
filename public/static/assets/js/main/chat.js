@@ -905,6 +905,12 @@ App.delete_message_group = (id) => {
   }
 
   let msg = App.get_message_by_id(id)
+
+  // The message might have been removed in the meantime
+  if (!msg) {
+    return
+  }
+
   let unit = msg[0]
   let message = unit.closest(`.message`)
   let num = App.get_num_message_units(unit)
@@ -934,6 +940,11 @@ App.delete_messages_above = (id) => {
   }
 
   let msg = App.get_message_by_id(id)
+
+  if (!msg) {
+    return
+  }
+
   let index = msg[1]
   let s = App.utilz.singular_or_plural(index, `messages`)
 
@@ -951,6 +962,11 @@ App.delete_messages_below = (id) => {
   }
 
   let msg = App.get_message_by_id(id)
+
+  if (!msg) {
+    return
+  }
+
   let index = msg[1]
   let num = App.get_all_units().length - index - 1
   let s = App.utilz.singular_or_plural(num, `messages`)
@@ -963,18 +979,18 @@ App.delete_messages_below = (id) => {
 }
 
 // Delete all messages from a specific user
-App.delete_messages_from_user = (user_id) => {
+App.delete_messages_from_user = (user_id, fallback_username = ``) => {
   if (!user_id) {
     return
   }
 
+  // The user might not be in the room (or exist) anymore
   let user = App.get_user_by_user_id(user_id)
+  let username = user ? user.username : fallback_username
 
-  if (!user) {
+  if (!username) {
     return
   }
-
-  let username = user.username
 
   App.show_confirm(`Delete all messages from ${username}`, () => {
     App.socket_emit(`delete_messages_from_user`, {
@@ -1808,7 +1824,7 @@ App.setup_delete_messages = () => {
 
   DOM.ev(DOM.el(`#delete_messages_user`), `click`, () => {
     App.msg_delete_messages.close()
-    App.delete_messages_from_user(App.delete_messages_user_id)
+    App.delete_messages_from_user(App.delete_messages_user_id, App.delete_messages_username)
   })
 }
 
@@ -1833,8 +1849,15 @@ App.handle_delete_messages = (id, user_id) => {
   App.delete_messages_user_id = user_id
 
   let msg = App.get_message_by_id(id)
+
+  // The message might have been removed in the meantime
+  if (!msg) {
+    return
+  }
+
   let unit = msg[0]
   let index = msg[1]
+  App.delete_messages_username = DOM.dataset(unit.closest(`.message`), `username`)
   let num = App.get_num_message_units(unit)
   let num_messages = App.get_all_units().length
   let shown = 1
@@ -1859,7 +1882,8 @@ App.handle_delete_messages = (id, user_id) => {
     shown += 1
   }
 
-  if (App.is_admin() || (user_id === App.user_id)) {
+  // Ops can do this too, the server applies the role hierarchy
+  if (App.is_admin_or_op() || (user_id === App.user_id)) {
     DOM.show(`#delete_messages_user`)
     shown += 1
   }
@@ -1964,6 +1988,10 @@ App.like_message = (target, type = `like`) => {
   }
 
   if ((type === `like`) && (DOM.dataset(unit, `likes`).length >= App.config.max_likes)) {
+    return
+  }
+
+  if (!App.check_limited()) {
     return
   }
 

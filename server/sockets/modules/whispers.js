@@ -13,6 +13,11 @@ module.exports = (App) => {
     }
 
     if (data.type === `user`) {
+      if (!App.handler.check_limited(socket)) {
+        App.handler.add_spam(socket, App.vars.limited_spam)
+        return
+      }
+
       if (!Array.isArray(data.usernames) || (data.usernames.length === 0)) {
         return
       }
