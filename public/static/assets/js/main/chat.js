@@ -1897,50 +1897,65 @@ App.handle_delete_messages = (id, user_id) => {
   App.msg_delete_messages.show()
 }
 
-// When messages above were deleted
-App.remove_messages_above = (data) => {
-  let ans = App.get_message_by_id(data.id)
+// Remove a message unit (chat message or announcement) from the chat
+App.remove_message_unit = (unit) => {
+  let message = unit.closest(`.message`)
 
-  if (!ans) {
+  if (!message) {
     return
   }
 
+  let mode = DOM.dataset(message, `mode`)
+
+  if (mode === `chat`) {
+    App.process_remove_chat_message(unit)
+  }
+  else if (mode === `announcement`) {
+    App.process_remove_announcement(unit)
+  }
+}
+
+// Remove the messages that are before or after a message
+// If the message is not here anymore (hidden, cropped) its date is used instead
+App.remove_messages_around = (data, direction) => {
+  let ans = App.get_message_by_id(data.id)
   let units = App.get_all_units()
 
-  for (let i = 0; i < ans[1]; i++) {
-    let unit = units[i]
-    let mode = DOM.dataset(unit.closest(`.message`), `mode`)
+  for (let [i, unit] of units.entries()) {
+    let remove
 
-    if (mode === `chat`) {
-      App.process_remove_chat_message(unit)
+    if (ans) {
+      remove = direction === `above` ? i < ans[1] : i > ans[1]
     }
-    else if (mode === `announcement`) {
-      App.process_remove_announcement(unit)
+    else if (data.date) {
+      // Local messages (feedback, etc) have no id and are not in the log
+      if (!DOM.dataset(unit, `id`)) {
+        continue
+      }
+
+      let date = DOM.dataset(unit, `date`)
+
+      if (!date) {
+        continue
+      }
+
+      remove = direction === `above` ? date < data.date : date > data.date
+    }
+
+    if (remove) {
+      App.remove_message_unit(unit)
     }
   }
 }
 
+// When messages above were deleted
+App.remove_messages_above = (data) => {
+  App.remove_messages_around(data, `above`)
+}
+
 // When messages below were deleted
 App.remove_messages_below = (data) => {
-  let ans = App.get_message_by_id(data.id)
-
-  if (!ans) {
-    return
-  }
-
-  let units = App.get_all_units()
-
-  for (let i = ans[1] + 1; i < units.length; i++) {
-    let unit = units[i]
-    let mode = DOM.dataset(unit.closest(`.message`), `mode`)
-
-    if (mode === `chat`) {
-      App.process_remove_chat_message(unit)
-    }
-    else if (mode === `announcement`) {
-      App.process_remove_announcement(unit)
-    }
-  }
+  App.remove_messages_around(data, `below`)
 }
 
 // Check show chat

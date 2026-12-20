@@ -49,6 +49,25 @@ module.exports = (App) => {
     App.handler.get_out(socket)
   }
 
+  // Disconnect the connected sockets that match the global banlist
+  // Without this a new ban only applies the next time the user connects
+  App.handler.disconnect_banned_sockets = async () => {
+    try {
+      for (let socc of await App.handler.get_all_sockets()) {
+        if (!socc || !socc.hue || socc.hue.superuser) {
+          continue
+        }
+
+        if (App.handler.user_is_banned(socc)) {
+          App.handler.get_out_banned(socc)
+        }
+      }
+    }
+    catch (err) {
+      App.logger.log_error(err)
+    }
+  }
+
   // Bans a username globally
   App.handler.public.ban_username = async (socket, data) => {
     if (!socket.hue.superuser) {
@@ -69,6 +88,7 @@ module.exports = (App) => {
 
     App.banlist.usernames.push(username)
     await App.handler.write_banlist_file()
+    await App.handler.disconnect_banned_sockets()
     App.handler.user_emit(socket, `item_included`, {})
   }
 
@@ -79,11 +99,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.username === undefined) {
-      return
-    }
-
-    if (data.username.length === 0) {
+    if ((typeof data.username !== `string`) || (data.username.length === 0)) {
       return
     }
 
@@ -112,11 +128,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.user_id === undefined) {
-      return
-    }
-
-    if (data.user_id.length === 0) {
+    if ((typeof data.user_id !== `string`) || (data.user_id.length === 0)) {
       return
     }
 
@@ -127,6 +139,7 @@ module.exports = (App) => {
 
     App.banlist.user_ids.push(data.user_id)
     await App.handler.write_banlist_file()
+    await App.handler.disconnect_banned_sockets()
     App.handler.user_emit(socket, `item_included`, {})
   }
 
@@ -137,11 +150,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.user_id === undefined) {
-      return
-    }
-
-    if (data.user_id.length === 0) {
+    if ((typeof data.user_id !== `string`) || (data.user_id.length === 0)) {
       return
     }
 
@@ -168,11 +177,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.ip_address === undefined) {
-      return
-    }
-
-    if (data.ip_address.length === 0) {
+    if ((typeof data.ip_address !== `string`) || (data.ip_address.length === 0)) {
       return
     }
 
@@ -183,6 +188,7 @@ module.exports = (App) => {
 
     App.banlist.ip_addresses.push(data.ip_address)
     await App.handler.write_banlist_file()
+    await App.handler.disconnect_banned_sockets()
     App.handler.user_emit(socket, `item_included`, {})
   }
 
@@ -193,11 +199,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.ip_address === undefined) {
-      return
-    }
-
-    if (data.ip_address.length === 0) {
+    if ((typeof data.ip_address !== `string`) || (data.ip_address.length === 0)) {
       return
     }
 
@@ -224,11 +226,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.username === undefined) {
-      return
-    }
-
-    if (data.username.length === 0) {
+    if ((typeof data.username !== `string`) || (data.username.length === 0)) {
       return
     }
 
@@ -252,11 +250,7 @@ module.exports = (App) => {
       return
     }
 
-    if (data.user_id === undefined) {
-      return
-    }
-
-    if (data.user_id.length === 0) {
+    if ((typeof data.user_id !== `string`) || (data.user_id.length === 0)) {
       return
     }
 
@@ -280,19 +274,16 @@ module.exports = (App) => {
       return
     }
 
-    if (data.username === undefined) {
-      return
-    }
-
-    if (data.username.length === 0) {
+    if ((typeof data.username !== `string`) || (data.username.length === 0)) {
       return
     }
 
     let ip_address = ``
     let sockets = await App.handler.get_all_sockets()
+    let lower = data.username.toLowerCase()
 
     for (let socc of sockets) {
-      if (socc.hue.username === data.username) {
+      if (socc && socc.hue && (typeof socc.hue.username === `string`) && (socc.hue.username.toLowerCase() === lower)) {
         ip_address = socc.hue.ip_address
         break
       }
@@ -316,10 +307,16 @@ module.exports = (App) => {
       return
     }
 
+    // Without this check a missing username matched every socket that hasn't joined yet
+    if ((typeof data.username !== `string`) || (data.username.length === 0)) {
+      return
+    }
+
     let sockets = await App.handler.get_all_sockets()
+    let lower = data.username.toLowerCase()
 
     for (let socc of sockets) {
-      if (socc.hue.username === data.username) {
+      if (socc && socc.hue && (typeof socc.hue.username === `string`) && (socc.hue.username.toLowerCase() === lower)) {
         socc.disconnect()
       }
     }

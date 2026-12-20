@@ -358,6 +358,10 @@ module.exports = (App) => {
           }
         }
 
+        // Read the list again, it could have been replaced during the wait above
+        // (deleting above, below, or by user creates a new list)
+        messages = info.log_messages
+
         for (let i = 0; i < messages.length; i++) {
           let msg = messages[i]
 
@@ -581,10 +585,12 @@ module.exports = (App) => {
         info.log_messages = info.log_messages.slice(i)
         App.handler.delete_log_media_files(socket.hue.room_id, removed)
 
+        // The date lets clients that don't have the message anymore still apply this
         App.handler.room_emit(socket, `deleted_messages_above`, {
           user_id: socket.hue.user_id,
           username: socket.hue.username,
           id: data.id,
+          date: message.data.date,
         })
 
         App.handler.push_admin_log_message(socket, `deleted messages above`)
@@ -626,6 +632,7 @@ module.exports = (App) => {
           user_id: socket.hue.user_id,
           username: socket.hue.username,
           id: data.id,
+          date: message.data.date,
         })
 
         App.handler.push_admin_log_message(socket, `deleted messages below`)

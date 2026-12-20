@@ -130,6 +130,11 @@ module.exports = (App) => {
     )
 
     if (sockets.length > 0) {
+      // The client blocks this too, kicking yourself makes no sense
+      if (sockets[0].hue.user_id === socket.hue.user_id) {
+        return
+      }
+
       if (
         (((sockets[0].hue.role === `admin`) ||
           (sockets[0].hue.role === `op`)) &&
@@ -140,7 +145,9 @@ module.exports = (App) => {
         return
       }
 
-      let userinfo = await App.db_manager.get_user([`username`, data.username])
+      // Use the id of the sockets that were checked, not a new lookup by name
+      let username = sockets[0].hue.username
+      let userinfo = await App.db_manager.get_user([`id`, sockets[0].hue.user_id])
 
       if (userinfo) {
         userinfo.kicked = Date.now()
@@ -153,7 +160,7 @@ module.exports = (App) => {
         App.handler.get_out(socc)
       }
 
-      App.handler.push_admin_log_message(socket, `kicked "${data.username}"`)
+      App.handler.push_admin_log_message(socket, `kicked "${username}"`)
     }
     else {
       App.handler.user_emit(socket, `user_not_in_room`, {})
@@ -190,6 +197,11 @@ module.exports = (App) => {
     let id = userinfo.id
     let current_role = info.keys[id] || App.vars.default_role
 
+    // The client blocks this too, an admin banning themselves could leave the room without admins
+    if (id === socket.hue.user_id) {
+      return
+    }
+
     if (!socket.hue.superuser && App.handler.is_superuser_name(userinfo.username)) {
       App.handler.user_emit(socket, `forbidden_user`, {})
       return
@@ -222,9 +234,15 @@ module.exports = (App) => {
         socc.hue.info1 = socket.hue.username
         App.handler.get_out(socc)
       }
-
-      App.handler.push_admin_log_message(socket, `banned "${userinfo.username}"`)
     }
+
+    // Another ban of the same user could have finished during the waits above
+    if (info.bans.includes(id)) {
+      return
+    }
+
+    // Logged even if the user is not in the room right now
+    App.handler.push_admin_log_message(socket, `banned "${userinfo.username}"`)
 
     App.handler.room_emit(socket, `user_banned`, {
       username1: socket.hue.username,
