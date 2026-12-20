@@ -513,6 +513,28 @@ module.exports = (db_manager, config, sconfig, utilz) => {
     )
   }
 
+  // One-time codes being used by a registration in progress
+  let codes_in_use = new Set()
+
+  function get_codes_path() {
+    return path.join(__dirname, `../../config/codes.json`)
+  }
+
+  // Remove a one-time code from the codes file
+  function consume_code(code) {
+    try {
+      let codes_path = get_codes_path()
+      let codes = JSON.parse(fs.readFileSync(codes_path, `utf8`))
+
+      if (Array.isArray(codes)) {
+        fs.writeFileSync(codes_path, JSON.stringify(codes.filter((x) => x !== code)), `utf8`)
+      }
+    }
+    catch (err) {
+      console.error(err)
+    }
+  }
+
   // Complete registration
   async function do_register(req, res, next) {
     if ((typeof req.body.username !== `string`) || (typeof req.body.password !== `string`)) {
@@ -567,20 +589,20 @@ module.exports = (db_manager, config, sconfig, utilz) => {
       ok = true
     }
 
+    // A one-time code is only removed once the account is created
+    // Otherwise a failed attempt (like a taken username) would waste it
+    let one_time_code = ``
+
     if (!ok) {
-      let codes_path = path.join(
-        __dirname,
-        `../../config/codes.json`,
-      )
+      let codes_path = get_codes_path()
 
       if (fs.existsSync(codes_path)) {
         try {
           let codes = JSON.parse(fs.readFileSync(codes_path, `utf8`))
 
-          if (code && Array.isArray(codes) && codes.includes(code)) {
+          if (code && Array.isArray(codes) && codes.includes(code) && !codes_in_use.has(code)) {
             ok = true
-            codes = codes.filter((x) => x !== code)
-            fs.writeFileSync(codes_path, JSON.stringify(codes), `utf8`)
+            one_time_code = code
           }
         }
         catch (err) {
@@ -594,11 +616,21 @@ module.exports = (db_manager, config, sconfig, utilz) => {
       return register_error(res, username, `Invalid registration code`)
     }
 
+    // Reserve the code so simultaneous registrations can't share it
+    if (one_time_code) {
+      codes_in_use.add(one_time_code)
+    }
+
     try {
       let user = await db_manager.get_user([`username`, username], {username: 1})
 
       if (!user) {
         await db_manager.create_user({username, password})
+
+        if (one_time_code) {
+          consume_code(one_time_code)
+        }
+
         res.redirect(`/login`)
       }
       else {
@@ -612,6 +644,11 @@ module.exports = (db_manager, config, sconfig, utilz) => {
 
       console.error(err)
       next(err)
+    }
+    finally {
+      if (one_time_code) {
+        codes_in_use.delete(one_time_code)
+      }
     }
   }
 

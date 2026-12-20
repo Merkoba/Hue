@@ -123,6 +123,9 @@ module.exports = (manager, stuff) => {
     }
   }
 
+  // Hash compared against when the username doesn't exist
+  let dummy_hash
+
   // Checks if a user with a given username and password matches the stored password
   // This uses bcrypt to compare with the encrypted password version
   manager.check_password = async (username, password) => {
@@ -130,6 +133,13 @@ module.exports = (manager, stuff) => {
       let user = await manager.get_user([`username`, username])
 
       if (!user) {
+        // Do the same work as a real check, otherwise the response time
+        // reveals which usernames exist
+        if (!dummy_hash) {
+          dummy_hash = await stuff.i.bcrypt.hash(`dummy`, stuff.sconfig.encryption_cost)
+        }
+
+        await stuff.i.bcrypt.compare(password, dummy_hash)
         return {user: null, valid: false}
       }
 

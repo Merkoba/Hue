@@ -64,6 +64,13 @@ function build_config() {
 
 	Object.assign(sconfig, xsconfig)
 
+	// With the default secrets anyone can forge sessions and join tokens
+	for (let key of [`session_secret`, `jwt_secret`]) {
+		if (!sconfig[key] || (sconfig[key] === `some secret string`)) {
+			utilz.loginfo(`WARNING: '${key}' is not set or uses the default value. Change it in user_config.secret.yml`)
+		}
+	}
+
 	//Banlist
 
 	if (!fs.existsSync(banlist_path)) {

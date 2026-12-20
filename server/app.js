@@ -80,7 +80,10 @@ module.exports = (db_manager, config, sconfig, utilz) => {
     next(err)
   })
 
-  if (app.get(`env`) === `development`) {
+  /* global process */
+  // Express defaults to 'development' when NODE_ENV is not set
+  // Stack traces are only shown when development was asked for explicitly
+  if (process.env.NODE_ENV === `development`) {
     app.use((err, req, res, next) => {
       res.status(err.status || 500)
 

@@ -1,7 +1,9 @@
 module.exports = (stuff) => {
   stuff.vars = {}
 
+  // Keep in sync with the reserved usernames on registration (routes)
   stuff.vars.reserved_usernames = [
+    `admin`,
     stuff.sconfig.system_username,
   ].map((x) => x.toLowerCase())
 
