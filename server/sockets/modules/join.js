@@ -175,8 +175,10 @@ module.exports = (App) => {
       return App.handler.get_out_banned(socket)
     }
 
+    // Same response as a room that doesn't exist
+    // The client doesn't hang retrying, and private room ids are not revealed
     if (!App.handler.user_is_invited(info, userinfo)) {
-      return App.handler.get_out(socket)
+      return App.handler.room_not_found(socket, info.id)
     }
 
     socket.hue.room_id = info.id

@@ -32,6 +32,7 @@ module.exports = (App) => {
     }
 
     info.topic = data.topic
+    App.handler.update_roomlist_item(info.id, {topic: App.db_manager.roomlist_topic(info.topic)})
 
     App.handler.room_emit(socket, `topic_changed`, {
       topic: data.topic,
@@ -71,6 +72,7 @@ module.exports = (App) => {
 
     if (info.name !== data.name) {
       info.name = data.name
+      App.handler.update_roomlist_item(info.id, {name: info.name})
 
       App.handler.room_emit(socket, `room_name_changed`, {
         name: info.name,
@@ -112,6 +114,11 @@ module.exports = (App) => {
     }
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
+
     info.background_color = data.color
 
     App.handler.room_emit(socket, `background_color_changed`, {
@@ -140,6 +147,11 @@ module.exports = (App) => {
     }
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
+
     info.text_color = data.color
 
     App.handler.room_emit(socket, `text_color_changed`, {
@@ -260,6 +272,11 @@ module.exports = (App) => {
 
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
 
+    // The room might have been deleted
+    if (!info || !App.vars.rooms[socket.hue.room_id]) {
+      return
+    }
+
     if (info.limited === data.limited) {
       return
     }
@@ -279,13 +296,17 @@ module.exports = (App) => {
   // Completes background image changes
   App.handler.do_change_background = async (socket, file_name, type) => {
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
+
     info.background = file_name
     info.background_type = type
 
     let new_ver = 0
 
     if (type === `hosted`) {
-      let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
       new_ver = (info.background_version || 0) + 1
       info.background_version = new_ver
     }

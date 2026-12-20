@@ -256,7 +256,20 @@ module.exports = (manager, stuff) => {
   // Insert a new file in the proper directory
   manager.insert_one = (type, original) => {
     if (!original.id) {
-      original.id = get_id(type)
+      // Make sure the generated id is not taken, an existing file would be overwritten
+      for (let i = 0; i < 100; i++) {
+        let id = get_id(type)
+        let id_path = manager.get_file_path(type, id)
+
+        if (!manager.path_in_cache(id_path) && !fs.existsSync(id_path)) {
+          original.id = id
+          break
+        }
+      }
+
+      if (!original.id) {
+        throw new Error(`Could not generate an id`)
+      }
     }
 
     let path = manager.get_file_path(type, original.id)

@@ -46,6 +46,11 @@ module.exports = (manager, stuff) => {
     }
   }
 
+  // The roomlist only shows the start of topics, there's no need to send them whole
+  manager.roomlist_topic = (topic) => {
+    return typeof topic === `string` ? topic.substring(0, 200) : ``
+  }
+
   // Get room objects to form a room list
   manager.get_roomlist = async () => {
     let objs = []
@@ -81,7 +86,7 @@ module.exports = (manager, stuff) => {
       objs.push({
         id: obj.id,
         name: obj.name,
-        topic: obj.topic,
+        topic: manager.roomlist_topic(obj.topic),
         modified: obj.modified,
       })
     }

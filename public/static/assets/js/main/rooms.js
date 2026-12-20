@@ -11,8 +11,32 @@ App.setup_rooms = () => {
   })
 }
 
+// Check the name of a room to be created, the server ignores invalid ones silently
+App.check_new_room_name = (name) => {
+  if ((typeof name !== `string`) || !name.trim()) {
+    App.checkmsg(`A room name is needed`)
+    return false
+  }
+
+  if (name.length > App.config.max_room_name_length) {
+    App.checkmsg(`Room name is too long (max ${App.config.max_room_name_length})`)
+    return false
+  }
+
+  if (name !== App.utilz.single_space(name)) {
+    App.checkmsg(`Room name can't have extra spaces`)
+    return false
+  }
+
+  return true
+}
+
 // Superuser command to create a room
 App.create_room = (name) => {
+  if (!App.check_new_room_name(name)) {
+    return
+  }
+
   App.show_confirm(`Run superuser command`, () => {
     App.socket_emit(`create_room`, {name, public: true})
   })
@@ -20,6 +44,10 @@ App.create_room = (name) => {
 
 // Superuser command to create a private room
 App.create_private_room = (name) => {
+  if (!App.check_new_room_name(name)) {
+    return
+  }
+
   App.show_confirm(`Run superuser command`, () => {
     App.socket_emit(`create_room`, {name, public: false})
   })

@@ -27,13 +27,17 @@ module.exports = (App) => {
       public: data.public !== false,
       user_id: socket.hue.user_id,
     })
+
+    // Show it in the roomlist right away
+    await App.handler.refresh_roomlist()
     App.handler.user_emit(socket, `room_created`, {id: ans.id})
   }
 
   // Get rooms data to update in client
   App.handler.public.get_roomlist = (socket, data) => {
     App.handler.user_emit(socket, `receive_roomlist`, {
-      roomlist: App.roomlist,
+      // It might not be built yet right after the server starts
+      roomlist: App.roomlist || [],
     })
   }
 }

@@ -342,6 +342,11 @@ module.exports = (App) => {
     // Send everyone to the main room, otherwise clients keep trying to reconnect
     App.handler.room_emit(room_id, `redirect`, {location: `/`})
     App.handler.disconnect_room_sockets(socket)
+
+    // Remove it from the roomlist right away
+    if (Array.isArray(App.roomlist)) {
+      App.roomlist = App.roomlist.filter(x => x.id !== room_id)
+    }
   }
 
   // Enable the registration code

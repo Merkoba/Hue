@@ -40,15 +40,35 @@ module.exports = (App) => {
     }, App.sconfig.roomlist_loop_delay)
   }
 
-  // What to do on each roomlist timeout iteration
-  App.handler.roomlist_timeout_action = async () => {
+  // Rebuild the roomlist now
+  // Used by the loop and after rooms are created or deleted
+  App.handler.refresh_roomlist = async () => {
     try {
       App.roomlist = await App.db_manager.get_roomlist()
     }
     catch (err) {
       App.logger.log_error(err)
     }
+  }
 
+  // Update a room in the current roomlist (if it's listed)
+  // So name or topic changes don't have to wait for the next rebuild
+  App.handler.update_roomlist_item = (room_id, props) => {
+    if (!Array.isArray(App.roomlist)) {
+      return
+    }
+
+    for (let item of App.roomlist) {
+      if (item.id === room_id) {
+        Object.assign(item, props)
+        return
+      }
+    }
+  }
+
+  // What to do on each roomlist timeout iteration
+  App.handler.roomlist_timeout_action = async () => {
+    await App.handler.refresh_roomlist()
     App.handler.start_roomlist_timeout()
   }
 }
