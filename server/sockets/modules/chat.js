@@ -375,6 +375,7 @@ module.exports = (App) => {
 
       if (deleted) {
         info.modified = Date.now()
+        App.handler.delete_log_media_files(socket.hue.room_id, [message])
 
         App.handler.room_emit(socket, `message_deleted`, {
           user_id: socket.hue.user_id,
@@ -457,6 +458,7 @@ module.exports = (App) => {
     // Read the list after the awaits above so it's not stale
     let messages = info.log_messages
     let deleted_ids = []
+    let deleted_messages = []
     let num_own = 0
     let num_system = 0
     let num_users = {}
@@ -489,6 +491,7 @@ module.exports = (App) => {
       }
 
       deleted_ids.push(msg.data.id)
+      deleted_messages.push(msg)
       messages.splice(i, 1)
     }
 
@@ -501,6 +504,7 @@ module.exports = (App) => {
     }
 
     info.modified = Date.now()
+    App.handler.delete_log_media_files(socket.hue.room_id, deleted_messages)
 
     for (let id of deleted_ids) {
       App.handler.room_emit(socket, `message_deleted`, {
@@ -573,7 +577,9 @@ module.exports = (App) => {
       let message = info.log_messages[i]
 
       if (message.data.id === data.id) {
+        let removed = info.log_messages.slice(0, i)
         info.log_messages = info.log_messages.slice(i)
+        App.handler.delete_log_media_files(socket.hue.room_id, removed)
 
         App.handler.room_emit(socket, `deleted_messages_above`, {
           user_id: socket.hue.user_id,
@@ -612,7 +618,9 @@ module.exports = (App) => {
       let message = info.log_messages[i]
 
       if (message.data.id === data.id) {
+        let removed = info.log_messages.slice(i + 1)
         info.log_messages = info.log_messages.slice(0, i + 1)
+        App.handler.delete_log_media_files(socket.hue.room_id, removed)
 
         App.handler.room_emit(socket, `deleted_messages_below`, {
           user_id: socket.hue.user_id,
@@ -673,15 +681,20 @@ module.exports = (App) => {
     }
 
     let new_messages = []
+    let removed = []
 
     for (let message of info.log_messages) {
       if (message.data.user_id !== data.user_id) {
         new_messages.push(message)
       }
+      else {
+        removed.push(message)
+      }
     }
 
-    let num_deleted = info.log_messages.length - new_messages.length
+    let num_deleted = removed.length
     info.log_messages = new_messages
+    App.handler.delete_log_media_files(socket.hue.room_id, removed)
 
     App.handler.room_emit(socket, `deleted_messages_user`, {
       user_id: userinfo.id,

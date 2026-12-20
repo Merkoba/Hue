@@ -99,6 +99,18 @@ App.do_message_board_edit = (send = true) => {
   }
 
   let post = App.editing_message_board_post
+
+  // The post was removed while it was being edited
+  if (!post || !post.isConnected) {
+    App.editing_message_board = false
+    return
+  }
+
+  // Don't send edits from outside the message board (the Enter key triggers this)
+  if (!App.msg_message_board.is_open()) {
+    send = false
+  }
+
   let content = DOM.el(`.message_board_content`, post)
   let edit_area = DOM.el(`.message_board_edit_area`, post)
   let btns = DOM.el(`.message_board_buttons`, post)
@@ -114,7 +126,19 @@ App.do_message_board_edit = (send = true) => {
   App.editing_message_board = false
 
   if (send) {
+    // An empty edit means removing the post
+    if (!message) {
+      App.delete_message_board_post(post)
+      return
+    }
+
     if (message.length > App.config.max_message_board_post_length) {
+      App.checkmsg(`Message is too long (max ${App.config.max_message_board_post_length})`)
+      return
+    }
+
+    if (message.split(`\n`).length > App.config.max_num_newlines) {
+      App.checkmsg(`Message has too many lines (max ${App.config.max_num_newlines})`)
       return
     }
 
@@ -148,6 +172,11 @@ App.add_post_to_message_board = (data, edited) => {
 
     if (!post) {
       return
+    }
+
+    // The post gets rebuilt, so an edit in progress on it can't continue
+    if (App.editing_message_board_post === post) {
+      App.editing_message_board = false
     }
   }
   else {
@@ -252,6 +281,7 @@ App.add_post_to_message_board = (data, edited) => {
 App.init_message_board = (data) => {
   // Always reset, otherwise posts removed while disconnected would remain
   DOM.el(`#message_board_container`).innerHTML = ``
+  App.editing_message_board = false
 
   for (let post of data.message_board_posts) {
     App.add_post_to_message_board(post)
@@ -332,6 +362,11 @@ App.on_message_board_received = (data, edited = false) => {
     return
   }
 
+  // The post went through, it's not needed for a retry anymore
+  if (data.user_id === App.user_id) {
+    App.last_message_board_message = ``
+  }
+
   App.check_last_message_board_post()
 
   if ((data.user_id !== App.user_id) && !App.msg_message_board.is_open()) {
@@ -398,6 +433,12 @@ App.check_last_message_board_post = () => {
 // Updates the message board date local storage
 App.update_last_message_post_checked = () => {
   let post = DOM.el(`#message_board_container .message_board_post`)
+
+  // With no posts there's nothing to mark, an undefined date would break the unread count
+  if (!post) {
+    return
+  }
+
   let date = DOM.dataset(post, `date`)
 
   if (date !== App.room_state.last_message_board_post) {
@@ -426,7 +467,8 @@ App.bumped_message_board_post = (data) => {
       post.remove()
       DOM.el(`#message_board_container`).prepend(post)
 
-      let now = Date.now()
+      // Use the server date, the local clock could differ
+      let now = data.date || Date.now()
       let date = DOM.el(`.message_board_date`, post)
       date.textContent = App.format_date(now)
       DOM.dataset(post, `date`, now)
@@ -495,6 +537,11 @@ App.edit_message_board_post = (post) => {
   let edit_btns = DOM.el(`.message_board_edit_buttons`, post)
   let text = DOM.dataset(post, `original_message`)
 
+  // Only one post can be edited at a time, close the other one
+  if (App.editing_message_board && (App.editing_message_board_post !== post)) {
+    App.do_message_board_edit(false)
+  }
+
   DOM.hide(content)
   DOM.show(edit_area)
   edit_area.value = text
@@ -532,7 +579,15 @@ App.bump_message_board_post = (post) => {
 App.show_message_board_wait_message = (remaining) => {
   let c = App.utilz.time_components(remaining)
   App.checkmsg(`Need to wait ${c.minutes} minutes and ${c.seconds} seconds`)
-  DOM.el(`#message_board_textarea`).value = App.last_message_board_message
+
+  // Restore the rejected post, but not on other waits (like bumps)
+  let textarea = DOM.el(`#message_board_textarea`)
+
+  if (App.last_message_board_message && !textarea.value) {
+    textarea.value = App.last_message_board_message
+  }
+
+  App.last_message_board_message = ``
 }
 
 // Setup message board permissions

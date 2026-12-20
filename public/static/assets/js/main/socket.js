@@ -409,6 +409,7 @@ App.on_disconnect = () => {
     return
   }
 
+  App.fail_uploads()
   App.userlist = []
   App.activity_list = []
   App.alert_mode = 0

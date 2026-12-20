@@ -29,17 +29,14 @@ App.setup_radio = () => {
     App.play_random_radio()
   })
 
-  DOM.ev(DOM.el(`#radio_capture`), `click`, () => {
-    App.start_audio_capture()
-  })
-
   DOM.ev(DOM.el(`#radio_volume`), `click`, () => {
     App.pick_radio_volume()
   })
 
   DOM.ev(DOM.el(`#footer_radio_container`), `mouseenter`, (e) => {
     let vstring = App.round_radio_volume(App.room_state.radio_volume)
-    e.target.title = `${App.playing_radio.name}\nVolume: ${vstring}%`
+    let name = App.playing_radio ? App.playing_radio.name : `Radio`
+    e.target.title = `${name}\nVolume: ${vstring}%`
   })
 
   DOM.ev(DOM.el(`#radio_auto`), `click`, () => {
@@ -96,6 +93,14 @@ App.after_radio_play = () => {
 // Set radio player
 App.setup_radio_player = () => {
   App.radio_player = new Audio()
+
+  // The saved volume could be invalid, setting a bad volume throws
+  let volume = App.room_state.radio_volume
+
+  if ((typeof volume !== `number`) || !Number.isFinite(volume) || (volume < 0) || (volume > 1)) {
+    App.room_state.radio_volume = App.config.room_state_default_radio_volume
+  }
+
   App.radio_player.volume = App.room_state.radio_volume
 
   DOM.ev(App.radio_player, `play`, (e) => {
@@ -104,6 +109,21 @@ App.setup_radio_player = () => {
 
   DOM.ev(App.radio_player, `pause`, (e) => {
     App.after_radio_stop()
+  })
+
+  // A station that fails to load or ends its stream doesn't pause the player
+  // Without this the radio would look like it's playing forever
+  DOM.ev(App.radio_player, `error`, (e) => {
+    if (App.radio_is_playing()) {
+      App.stop_radio()
+      App.checkmsg(`The radio station could not be played`)
+    }
+  })
+
+  DOM.ev(App.radio_player, `ended`, (e) => {
+    if (App.radio_is_playing()) {
+      App.stop_radio()
+    }
   })
 }
 
@@ -123,6 +143,10 @@ App.apply_radio_station_effects = () => {
 
 // Check if it's playing radio
 App.is_playing_radio = (radio) => {
+  if (!App.playing_radio || !radio) {
+    return false
+  }
+
   return App.playing_radio.name === radio.name
 }
 
@@ -137,7 +161,10 @@ App.after_radio_stop = () => {
   App.apply_radio_station_effects()
   App.check_radio_playing()
   App.hide_radio_icon()
-  App.radio_player.src = ``
+
+  // Release the stream (an empty src would try to load the page url)
+  App.radio_player.removeAttribute(`src`)
+  App.radio_player.load()
 }
 
 // Scroll stations list to playing station
@@ -429,8 +456,16 @@ App.start_radio_auto_timeout = () => {
 // Radio enter action
 App.radio_enter_action = () => {
   let el = App.selected_modal_item
+
+  if (!el) {
+    return
+  }
+
   let radio = App.get_radio_station_2(el)
-  App.check_radio_play(radio)
+
+  if (radio) {
+    App.check_radio_play(radio)
+  }
 }
 
 // Check if the radio is enabled
@@ -449,6 +484,11 @@ App.check_radio_enabled = () => {
   }
   else {
     DOM.hide(c)
+
+    // The controls are gone, don't leave it playing
+    if (App.radio_is_playing()) {
+      App.stop_radio()
+    }
   }
 
   let items = DOM.el(`#footer_media_items`)

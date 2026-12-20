@@ -188,7 +188,7 @@ App.upload_file = (args = {}) => {
   obj.args.date = now
 
   if (obj.args.name !== undefined) {
-    obj.args.name = obj.args.name.replace(/.gifv/g, `.gif`)
+    obj.args.name = obj.args.name.replace(/\.gifv/g, `.gif`)
   }
   else {
     obj.args.name = `no_name`
@@ -314,6 +314,9 @@ App.get_file_action_name = (action) => {
   else if (action === `audioclip_upload`) {
     s = `audio clip`
   }
+  else if (action === `tv_upload`) {
+    s = `video`
+  }
 
   return s
 }
@@ -366,6 +369,17 @@ App.show_upload_error = (data = {}) => {
   App.checkmsg(`The file could not be uploaded`)
 }
 
+// Fail all the uploads in progress
+// Used on disconnect, the server can't continue them on a new connection
+App.fail_uploads = () => {
+  for (let date in App.files) {
+    let obj = App.files[date]
+    App.change_upload_status(obj, `Failed`, true)
+    App.restore_upload_previews(obj)
+    delete App.files[date]
+  }
+}
+
 // Get the next slice of a file upload
 App.get_upload_slice = (obj, start, end) => {
   return obj.file.slice(start, end)
@@ -412,7 +426,14 @@ App.show_upload_comment = (what, file, type, comment = ``) => {
   let name = `${fname} (${fsize})`
 
   DOM.el(`#${what}_upload_name`).textContent = name
-  DOM.el(`#${what}_upload_comment_preview`).src = URL.createObjectURL(file)
+
+  // Release the previous preview, files can be big
+  if (App[`${what}_upload_comment_url`]) {
+    URL.revokeObjectURL(App[`${what}_upload_comment_url`])
+  }
+
+  App[`${what}_upload_comment_url`] = URL.createObjectURL(file)
+  DOM.el(`#${what}_upload_comment_preview`).src = App[`${what}_upload_comment_url`]
   let comment_input = DOM.el(`#${what}_upload_comment_input`)
   comment_input.value = comment
   App[`msg_${what}_upload_comment`].show()

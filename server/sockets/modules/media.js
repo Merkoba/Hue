@@ -26,6 +26,11 @@ module.exports = (App) => {
       return
     }
 
+    if ((type === `tv`) && !App.handler.is_valid_tv(data.file)) {
+      App.handler.user_emit(socket, `upload_error`, {})
+      return
+    }
+
     let file_name = App.handler.generate_media_file_name(data.extension)
     let container = App.i.path.join(App.vars.media_root, `room`, socket.hue.room_id, type)
 
@@ -57,18 +62,110 @@ module.exports = (App) => {
   }
 
   // Check that a buffer really contains an image (names/extensions come from the client)
-  // heic isn't supported by the image-size library so it's let through
+  // Only the supported formats are accepted, the library also detects others (svg, ico, etc)
   App.handler.is_valid_image = (buffer, extension) => {
+    // heic isn't supported by the image-size library, check its file signature instead
     if (extension === `heic`) {
-      return true
+      if (!Buffer.isBuffer(buffer) || (buffer.length < 12)) {
+        return false
+      }
+
+      let brands = [`heic`, `heix`, `hevc`, `hevx`, `heim`, `heis`, `mif1`, `msf1`]
+      return (buffer.toString(`latin1`, 4, 8) === `ftyp`) && brands.includes(buffer.toString(`latin1`, 8, 12))
     }
 
     try {
       let dims = App.i.image_dimensions(buffer)
-      return Boolean(dims && dims.width && dims.height)
+
+      if (!dims || !dims.width || !dims.height) {
+        return false
+      }
+
+      return [`jpg`, `png`, `gif`, `webp`, `bmp`].includes(dims.type)
     }
     catch (err) {
       return false
+    }
+  }
+
+  // Check that a buffer really contains video or audio (names/extensions come from the client)
+  // It looks for the file signatures of the supported formats (mp4, m4a, webm, ogg, wav, flac, mp3)
+  App.handler.is_valid_tv = (buffer) => {
+    if (!Buffer.isBuffer(buffer) || (buffer.length < 12)) {
+      return false
+    }
+
+    let s = (start, end) => buffer.toString(`latin1`, start, end)
+
+    // mp4, m4a (some files start with other boxes instead of ftyp)
+    if ([`ftyp`, `moov`, `mdat`, `free`, `skip`, `wide`].includes(s(4, 8))) {
+      return true
+    }
+
+    // webm (EBML header)
+    if (buffer.readUInt32BE(0) === 0x1A45DFA3) {
+      return true
+    }
+
+    // ogg, flac
+    if ([`OggS`, `fLaC`].includes(s(0, 4))) {
+      return true
+    }
+
+    // wav
+    if ((s(0, 4) === `RIFF`) && (s(8, 12) === `WAVE`)) {
+      return true
+    }
+
+    // mp3 (and flac) with an ID3 tag
+    if (s(0, 3) === `ID3`) {
+      return true
+    }
+
+    // mp3 without a tag, look for an audio frame near the start (there can be padding)
+    let limit = Math.min(buffer.length - 1, 4096)
+
+    for (let i = 0; i < limit; i++) {
+      if ((buffer[i] === 0xFF) && ((buffer[i + 1] & 0xE0) === 0xE0) && (buffer[i + 1] !== 0xFF)) {
+        return true
+      }
+    }
+
+    return false
+  }
+
+  // Delete the uploaded files of log messages that were removed
+  // Otherwise the files would stay publicly reachable after the message is deleted
+  App.handler.delete_log_media_files = (room_id, messages) => {
+    for (let message of messages) {
+      try {
+        if (!message || !message.data || !App.vars.media_types.includes(message.type)) {
+          continue
+        }
+
+        if (message.data.type !== `upload`) {
+          continue
+        }
+
+        let source = message.data.source
+
+        // Uploads are stored by file name only
+        if ((typeof source !== `string`) || !/^[\w.-]+$/.test(source) || source.startsWith(`.`)) {
+          continue
+        }
+
+        let path = App.i.path.join(App.vars.media_root, `room`, room_id, message.type, source)
+
+        App.i.fs.unlink(path, (err) => {
+          // The file might have been rotated out already
+          if (err && (err.code !== `ENOENT`)) {
+            App.logger.log_error(err)
+          }
+        })
+      }
+      catch (err) {
+        App.logger.log_error(err)
+      }
     }
   }
 

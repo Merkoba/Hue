@@ -27,6 +27,11 @@ module.exports = (App) => {
       return
     }
 
+    if (String(data.date).length > 30) {
+      App.handler.add_spam(socket)
+      return
+    }
+
     let key = `${socket.hue.user_id}_${data.date}`
 
     // Tell the client the upload was rejected so it doesn't wait forever
@@ -146,6 +151,7 @@ module.exports = (App) => {
         max_size: max_sizes[data.action],
         data: [],
         spam_charge: 0,
+        spam_total: 0,
         updated: Date.now(),
       }
 
@@ -178,10 +184,19 @@ module.exports = (App) => {
 
     if (file.spam_charge > App.sconfig.upload_spam_charge) {
       let rounds = parseInt(file.spam_charge / App.sconfig.upload_spam_charge)
-      let spam_ans = App.handler.add_spam(socket, rounds)
 
-      if (!spam_ans) {
-        return
+      // A single file can't use more than a third of the spam limit
+      // Otherwise a big file on a fast connection gets the user banned
+      let max_spam = Math.floor(App.sconfig.anti_spam_max_limit / 3)
+      rounds = Math.min(rounds, max_spam - file.spam_total)
+
+      if (rounds > 0) {
+        file.spam_total += rounds
+        let spam_ans = App.handler.add_spam(socket, rounds)
+
+        if (!spam_ans) {
+          return
+        }
       }
 
       file.spam_charge = 0
@@ -197,21 +212,25 @@ module.exports = (App) => {
 
       try {
         // Always use the action validated on the first slice
-        if (file.action === `image_upload`) {
-          await App.handler.upload_media(socket, {
-            file: full_file,
-            file_name: file.name,
-            extension: file.extension,
-            comment: file.comment,
-          }, `image`)
-        }
-        else if (file.action === `tv_upload`) {
-          await App.handler.upload_media(socket, {
-            file: full_file,
-            file_name: file.name,
-            extension: file.extension,
-            comment: file.comment,
-          }, `tv`)
+        if ((file.action === `image_upload`) || (file.action === `tv_upload`)) {
+          let type = file.action === `image_upload` ? `image` : `tv`
+
+          // Same lock and cooldown as changes by link, uploads must not bypass them
+          await App.handler.with_media_lock(socket, type, async () => {
+            let media_info = await App.handler.get_last_media(socket.hue.room_id, type)
+
+            if (media_info && (Date.now() - media_info.date < App.sconfig[`${type}_change_cooldown`])) {
+              App.handler.user_emit(socket, `${type}_cooldown_wait`, {})
+              return
+            }
+
+            await App.handler.upload_media(socket, {
+              file: full_file,
+              file_name: file.name,
+              extension: file.extension,
+              comment: file.comment,
+            }, type)
+          })
         }
         else if (file.action === `profilepic_upload`) {
           await App.handler.upload_profilepic(socket, {

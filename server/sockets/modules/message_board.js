@@ -14,6 +14,10 @@ module.exports = (App) => {
       return
     }
 
+    if (data.id && (data.id.length > App.sconfig.max_message_id_length)) {
+      return
+    }
+
     if (data.message.length > App.config.max_message_board_post_length) {
       return
     }
@@ -30,6 +34,11 @@ module.exports = (App) => {
     if (data.id) {
       // Fetch link data first so the post is looked up after the wait
       let linkdata = await App.handler.process_message_links(data.message)
+
+      if (!App.handler.check_message_board_still_allowed(socket)) {
+        return
+      }
+
       let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
 
       if (!info) {
@@ -81,6 +90,10 @@ module.exports = (App) => {
 
     let linkdata = await App.handler.process_message_links(data.message)
 
+    if (!App.handler.check_message_board_still_allowed(socket)) {
+      return
+    }
+
     let item = App.handler.push_message_board_post(socket, {
       message: data.message,
       link_title: linkdata.title,
@@ -90,6 +103,16 @@ module.exports = (App) => {
     })
 
     App.handler.room_emit(socket, `new_message_board_post`, item)
+  }
+
+  // Things could have changed while waiting for the network
+  // The user might have been kicked or banned, or the room limited or deleted
+  App.handler.check_message_board_still_allowed = (socket) => {
+    if (socket.hue.kicked || socket.hue.banned) {
+      return false
+    }
+
+    return App.handler.check_limited(socket)
   }
 
   // Pushes pushing room message board posts
@@ -144,6 +167,10 @@ module.exports = (App) => {
       return
     }
 
+    if (data.id.length > App.sconfig.max_message_id_length) {
+      return
+    }
+
     let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
 
     if (!info) {
@@ -177,7 +204,16 @@ module.exports = (App) => {
 
   // Bump a message board post
   App.handler.public.bump_message_board_post = async (socket, data) => {
+    if (!App.handler.check_limited(socket)) {
+      App.handler.add_spam(socket, App.vars.limited_spam)
+      return
+    }
+
     if ((typeof data.id !== `string`) || !data.id) {
+      return
+    }
+
+    if (data.id.length > App.sconfig.max_message_id_length) {
       return
     }
 
@@ -215,14 +251,22 @@ module.exports = (App) => {
           userinfo.last_message_board_post_date = Date.now()
         }
 
+        // The list could have changed during the wait above, don't trust the old index
+        let index = info.message_board_posts.indexOf(item)
+
+        if (index === -1) {
+          return
+        }
+
         let now = Date.now()
         item.date = now
-        info.message_board_posts.splice(i, 1)
+        info.message_board_posts.splice(index, 1)
         info.message_board_posts.push(item)
         info.modified = now
 
         App.handler.room_emit(socket, `bumped_message_board_post`, {
           id: data.id,
+          date: now,
         })
 
         if (item.user_id !== socket.hue.user_id) {
