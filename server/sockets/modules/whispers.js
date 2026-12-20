@@ -41,7 +41,8 @@ module.exports = (App) => {
       return
     }
 
-    if (data.message.length === 0) {
+    // Blank messages (only spaces or newlines) are not allowed
+    if (!data.message.trim()) {
       return
     }
 
@@ -54,9 +55,31 @@ module.exports = (App) => {
     }
 
     let users = []
-    let usernames = [...new Set(data.usernames)]
 
     if (data.type === `user`) {
+      // Usernames are case insensitive, 'Bob' and 'bob' must not deliver twice
+      let usernames = []
+      let seen = new Set()
+
+      for (let username of data.usernames) {
+        let lower = username.toLowerCase()
+
+        if (!seen.has(lower)) {
+          seen.add(lower)
+          usernames.push(username)
+        }
+      }
+
+      // Big messages and many receivers count more, like chat messages do
+      let spam = parseInt(data.message.length / App.sconfig.anti_spam_chat_chunks) +
+        parseInt(usernames.length / 4)
+
+      if (spam > 0) {
+        if (!App.handler.add_spam(socket, spam)) {
+          return
+        }
+      }
+
       for (let username of usernames) {
         let sockets = await App.handler.get_user_sockets_per_room_by_username(
           socket.hue.room_id,
@@ -84,9 +107,13 @@ module.exports = (App) => {
         }
       }
 
+      // Nobody received it
+      if (users.length === 0) {
+        return
+      }
+
       App.handler.user_emit(socket, `whisper_sent`, {
         type: data.type,
-        usernames: data.usernames,
         message: data.message,
         users,
       })

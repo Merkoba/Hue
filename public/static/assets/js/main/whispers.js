@@ -61,6 +61,12 @@ App.send_inline_whisper = (arg) => {
     return
   }
 
+  // The server drops these silently
+  if (message.length > App.config.max_whispers_post_length) {
+    App.checkmsg(`Character limit exceeded by ${message.length - App.config.max_whispers_post_length}`)
+    return
+  }
+
   let c_usernames = []
 
   for (let u of usplit) {
@@ -70,10 +76,17 @@ App.send_inline_whisper = (arg) => {
       continue
     }
 
-    c_usernames.push(cu)
+    if (!c_usernames.includes(cu)) {
+      c_usernames.push(cu)
+    }
   }
 
   if (c_usernames.length === 0) {
+    return
+  }
+
+  if (c_usernames.length > App.config.max_whisper_users) {
+    App.checkmsg(`Max whisper users reached`)
     return
   }
 
@@ -92,11 +105,18 @@ App.write_whisper = (usernames = [], type = `user`) => {
     let cu = App.check_user_in_room(u)
 
     if (cu) {
-      c_usernames.push(cu)
+      if (!c_usernames.includes(cu)) {
+        c_usernames.push(cu)
+      }
     }
     else {
       return
     }
+  }
+
+  if (c_usernames.length > App.config.max_whisper_users) {
+    App.checkmsg(`Max whisper users reached`)
+    return
   }
 
   if (type === `user`) {
@@ -143,6 +163,9 @@ App.update_whisper_users = (username) => {
 
   let users_el = DOM.el(`#write_whisper_users`)
   users_el.innerHTML = ``
+
+  // Users that left the room can't receive the whisper anymore
+  App.whisper_users = App.whisper_users.filter(x => App.get_user_by_username(x))
 
   for (let username of App.whisper_users) {
     let user = App.get_user_by_username(username)
@@ -306,6 +329,8 @@ App.send_whisper = (message) => {
   }
 
   if (approved.length === 0) {
+    // Don't fail silently, the window stays open with the message
+    App.user_not_in_room(discarded[0])
     return false
   }
 
