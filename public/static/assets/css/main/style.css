@@ -1064,10 +1064,6 @@ svg.action:hover {
 	margin-right: 0.5rem;
 }
 
-.draw_tool_container {
-	padding: 0.5rem;
-}
-
 #chat_area .highlighted_message {
 	background-color: var(--altbackground_a);
 	box-shadow: 0 0 0.12rem currentcolor;
@@ -1672,29 +1668,83 @@ pre {
 	margin-bottom: 1.5rem !important;
 }
 
+#draw_image_main {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	max-width: calc(100vw - 4rem);
+}
+
+/* As big as it fits, keeping the 4:3 proportion */
+#draw_image_area_container {
+	position: relative;
+	overflow: hidden;
+	line-height: 0;
+	width: min(640px, calc(100vw - 4rem), calc((100vh - 16rem) * 4 / 3));
+	min-width: 160px;
+}
+
 #draw_image_area {
+	display: block;
 	cursor: crosshair;
-	width: 640px;
-	height: 480px;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 4 / 3;
 	outline: none;
+	touch-action: none;
+	user-select: none;
+}
+
+#draw_image_cursor {
+	position: absolute;
+	box-sizing: border-box;
+	border: 1px solid white;
+	border-radius: 50%;
+	mix-blend-mode: difference;
+	transform: translate(-50%, -50%);
+	pointer-events: none;
 }
 
 #draw_image_controls {
-	margin-bottom: 1rem;
-	gap: 2rem;
+	margin-bottom: 0.8rem;
+	gap: 0.8rem 2rem;
+	flex-wrap: wrap;
+}
+
+#draw_image_tools {
+	gap: 0.4rem;
+	flex-wrap: wrap;
+}
+
+.draw_tool {
+	display: inline-flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 0.6rem;
 }
 
 #draw_image_pencil_controls {
-	margin-left: 0.8rem;
+	margin-left: 0.4rem;
+	gap: 0.5rem;
 }
 
 #draw_image_pencil_size {
 	min-width: 4.2rem;
-	margin-left: 0.5rem;
 }
 
-#draw_image_bucket_color {
-	margin-left: 0.8rem;
+#draw_image_recent_colors {
+	gap: 0.4rem;
+	flex-wrap: wrap;
+	min-height: 1.3rem;
+	margin-bottom: 0.8rem;
+}
+
+.draw_image_recent_color {
+	width: 1.3rem;
+	height: 1.3rem;
+	border: 1px solid var(--bordercolor);
+	box-sizing: border-box;
 }
 
 .buttonbox {
@@ -1998,11 +2048,6 @@ textarea.settings_item_control {
 
 .a-color-picker-dot {
 	z-index: 10 !important;
-}
-
-.draw_icon {
-	padding-left: 0.5rem;
-	padding-right: 0.5rem;
 }
 
 #automedia_icon {

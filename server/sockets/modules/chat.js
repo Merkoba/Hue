@@ -341,8 +341,145 @@ module.exports = (App) => {
     }
   }
 
+  // Deletes a group of messages in one go
+  // Same permission rules as single message deletion
+  // Produces a single admin log entry per affected user
+  App.handler.public.delete_message_group = async (socket, data) => {
+    if (!Array.isArray(data.ids) || (data.ids.length === 0)) {
+      return
+    }
+
+    if (data.ids.length > App.config.max_same_post_messages) {
+      return
+    }
+
+    for (let id of data.ids) {
+      if ((typeof id !== `string`) || !id) {
+        return
+      }
+
+      if (id.length > App.sconfig.max_message_id_length) {
+        return
+      }
+    }
+
+    let info = await App.db_manager.get_room([`id`, socket.hue.room_id])
+
+    if (!info) {
+      return
+    }
+
+    let ids = new Set(data.ids)
+    let is_staff = App.handler.is_admin_or_op(socket)
+
+    // user_id -> username, or false if the user can't be targeted
+    let allowed = {}
+
+    for (let msg of info.log_messages) {
+      let user_id = msg.data.user_id
+
+      if (!msg.data.id || !ids.has(msg.data.id)) {
+        continue
+      }
+
+      if (!user_id || (user_id === socket.hue.user_id) || (user_id in allowed)) {
+        continue
+      }
+
+      allowed[user_id] = false
+
+      if (!is_staff) {
+        continue
+      }
+
+      let userinfo = await App.db_manager.get_user([`id`, user_id])
+
+      if (!userinfo) {
+        continue
+      }
+
+      if (!socket.hue.superuser) {
+        let current_role = info.keys[userinfo.id] || App.vars.default_role
+
+        if ((current_role === `admin`) || ((current_role === `op`) && (socket.hue.role !== `admin`))) {
+          continue
+        }
+      }
+
+      allowed[user_id] = userinfo.username
+    }
+
+    // Read the list after the awaits above so it's not stale
+    let messages = info.log_messages
+    let deleted_ids = []
+    let num_own = 0
+    let num_system = 0
+    let num_users = {}
+
+    for (let i = messages.length - 1; i >= 0; i--) {
+      let msg = messages[i]
+
+      if (!msg.data.id || !ids.has(msg.data.id)) {
+        continue
+      }
+
+      let user_id = msg.data.user_id
+
+      if (!user_id) {
+        if (!is_staff) {
+          continue
+        }
+
+        num_system += 1
+      }
+      else if (user_id === socket.hue.user_id) {
+        num_own += 1
+      }
+      else if (allowed[user_id]) {
+        let username = allowed[user_id]
+        num_users[username] = (num_users[username] || 0) + 1
+      }
+      else {
+        continue
+      }
+
+      deleted_ids.push(msg.data.id)
+      messages.splice(i, 1)
+    }
+
+    if (deleted_ids.length === 0) {
+      if (Object.values(allowed).includes(false)) {
+        App.handler.user_emit(socket, `forbidden_user`, {})
+      }
+
+      return
+    }
+
+    info.modified = Date.now()
+
+    for (let id of deleted_ids) {
+      App.handler.room_emit(socket, `message_deleted`, {
+        user_id: socket.hue.user_id,
+        username: socket.hue.username,
+        id,
+      })
+    }
+
+    if (num_own > 0) {
+      App.handler.push_admin_log_message(socket, `deleted a group of their own messages (${num_own})`)
+    }
+
+    for (let username in num_users) {
+      App.handler.push_admin_log_message(socket, `deleted a group of messages from "${username}" (${num_users[username]})`)
+    }
+
+    if (num_system > 0) {
+      App.handler.push_admin_log_message(socket, `deleted a group of system messages (${num_system})`)
+    }
+  }
+
   // Deletes all messages and remove media
-  App.handler.public.clear_log = async (socket, data) => {
+  App.handler.public.clear_log =async (socket, data) => {
     if (!App.handler.is_admin(socket)) {
       App.handler.anti_spam_ban(socket)
       return
@@ -487,6 +624,7 @@ module.exports = (App) => {
       }
     }
 
+    let num_deleted = info.log_messages.length - new_messages.length
     info.log_messages = new_messages
 
     App.handler.room_emit(socket, `deleted_messages_user`, {
@@ -496,6 +634,9 @@ module.exports = (App) => {
 
     if (userinfo.id !== socket.hue.user_id) {
       App.handler.push_admin_log_message(socket, `deleted messages from "${userinfo.username}"`)
+    }
+    else if (num_deleted > 0) {
+      App.handler.push_admin_log_message(socket, `deleted all their own messages (${num_deleted})`)
     }
   }
 

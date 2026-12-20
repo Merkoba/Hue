@@ -1,35 +1,50 @@
 <script id="template_draw_image" type="text/x-handlebars-template" class="template">
   <div id="draw_image_main">
     <div class="flex_row_center" id="draw_image_controls">
-      <div id="draw_image_mode_select_pencil" class="draw_tool_container inline_flex_row_center buttonbox">
-        <svg class="action other_icon draw_icon"><use href="#icon_pencil" title="Pencil"></use></svg>
+      <div class="flex_row_center" id="draw_image_tools">
+        <div id="draw_image_mode_select_pencil" class="draw_tool action buttonbox" title="Pencil (P)">
+          <svg class="other_icon"><use href="#icon_pencil"></use></svg>
+        </div>
+
+        <div id="draw_image_mode_select_eraser" class="draw_tool action buttonbox" title="Eraser (E)">
+          <svg class="other_icon"><use href="#icon_eraser"></use></svg>
+        </div>
+
+        <div id="draw_image_mode_select_line" class="draw_tool action buttonbox" title="Line (L)">
+          <svg class="other_icon"><use href="#icon_line"></use></svg>
+        </div>
+
+        <div id="draw_image_mode_select_rectangle" class="draw_tool action buttonbox" title="Rectangle (R)">
+          <svg class="other_icon"><use href="#icon_rectangle"></use></svg>
+        </div>
+
+        <div id="draw_image_mode_select_ellipse" class="draw_tool action buttonbox" title="Ellipse (C)">
+          <svg class="other_icon"><use href="#icon_ellipse"></use></svg>
+        </div>
 
         <div id="draw_image_pencil_controls" class="flex_row_center">
-          <input type="color" id="draw_image_pencil_color">
-
-          <select id="draw_image_pencil_size" class="modal_select">
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-            <option value="5">5</option>
-            <option value="6">6</option>
-            <option value="7">7</option>
-            <option value="8">8</option>
-            <option value="9">9</option>
-            <option value="10">10</option>
-          </select>
+          <input type="color" id="draw_image_pencil_color" title="Pencil Color">
+          <select id="draw_image_pencil_size" class="modal_select" title="Pencil Size ( [ and ] )"></select>
         </div>
       </div>
 
-      <div id="draw_image_mode_select_bucket" class="draw_tool_container inline_flex_row_center buttonbox">
-        <svg class="action other_icon draw_icon"><use href="#icon_adjust" title="Bucket"></use></svg>
-        <input type="color" id="draw_image_bucket_color">
+      <div id="draw_image_mode_select_bucket" class="draw_tool action buttonbox" title="Bucket (B)">
+        <svg class="other_icon"><use href="#icon_bucket"></use></svg>
+        <input type="color" id="draw_image_bucket_color" title="Bucket Color">
       </div>
 
-      <div id="draw_image_color_picker" class="action buttonbox">Color Picker</div>
+      <div id="draw_image_color_picker" class="draw_tool action buttonbox" title="Color Picker (I)">
+        <svg class="other_icon"><use href="#icon_eyedropper"></use></svg>
+      </div>
     </div>
 
-    <canvas id="draw_image_area" class="draw_canvas" width="1280px" height="960px" tabindex=1></canvas>
+    <div class="flex_row_center" id="draw_image_recent_colors" title="Recent Colors"></div>
+
+    <div id="draw_image_area_container">
+      <canvas id="draw_image_area" class="draw_canvas" width="1280" height="960" tabindex=1></canvas>
+      <div id="draw_image_cursor" class="hidden"></div>
+    </div>
+
+    <input type="file" id="draw_image_file" accept="image/*" class="hidden">
   </div>
 </script>

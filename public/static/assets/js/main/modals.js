@@ -607,10 +607,12 @@ App.start_msg = () => {
 
   App.msg_draw_image.set_title(App.template_titlebar({
     items: [
-      {id: `draw_image_undo`, text: `Undo`},
-      {id: `draw_image_redo`, text: `Redo`},
+      {id: `draw_image_undo`, text: `Undo`, title: `Ctrl + Z`},
+      {id: `draw_image_redo`, text: `Redo`, title: `Ctrl + Shift + Z`},
       {id: `draw_image_suggest`, text: `Suggest`},
       {id: `draw_image_clear`, text: `Clear`},
+      {id: `draw_image_load`, text: `Load`, title: `Draw on top of an image. Images can also be pasted`},
+      {id: `draw_image_save`, text: `Save`, title: `Ctrl + S`},
       {id: `draw_image_upload`, text: `Upload`},
     ],
   }))

@@ -96,9 +96,25 @@ App.media_min_percentage = 20
 App.media_max_percentage = 80
 App.min_chat_font_size = 0.4
 App.max_chat_font_size = 1.6
-App.draw_image_just_entered = false
-App.draw_image_num_strokes_save = 500
+App.draw_image_width = 640
+App.draw_image_height = 480
+App.draw_image_scale = 2
+App.draw_image_modes = [`pencil`, `eraser`, `line`, `rectangle`, `ellipse`, `bucket`]
+App.draw_image_shortcuts = {
+  KeyP: `pencil`,
+  KeyE: `eraser`,
+  KeyL: `line`,
+  KeyR: `rectangle`,
+  KeyC: `ellipse`,
+  KeyB: `bucket`,
+}
+App.draw_image_busy = false
+App.draw_image_generation = 0
+App.draw_image_recent_colors = []
+App.draw_image_max_recent_colors = 10
+App.draw_image_num_strokes_save = 3000
 App.draw_image_max_levels = 200
+App.draw_image_keep_levels = 3
 App.draw_image_max_pencil_size = 40
 App.draw_image_default_pencil_size = 12
 App.draw_image_pencil_size_step = 2

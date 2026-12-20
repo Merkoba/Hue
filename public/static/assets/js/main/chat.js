@@ -911,14 +911,18 @@ App.delete_message_group = (id) => {
   let s = App.utilz.singular_or_plural(num, `messages`)
 
   App.show_confirm(`Delete message group (${s})`, () => {
+    let ids = []
+
     for (let unit of DOM.els(`.message_unit`, message)) {
       let id = DOM.dataset(unit, `id`)
 
       if (id) {
-        App.socket_emit(`delete_message`, {
-          id,
-        })
+        ids.push(id)
       }
+    }
+
+    if (ids.length > 0) {
+      App.socket_emit(`delete_message_group`, {ids})
     }
   })
 }
